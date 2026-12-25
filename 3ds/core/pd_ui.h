@@ -810,7 +810,8 @@ struct pd_ui {
     // it, else the regional one).
     int dexScroll, dexOpen, dexNational;
     bool bagGrid, dexSplit, pageFollow, monPage, boxGrid, boxPlacing, boxListOpen, mapSide, partyCards, partyMoving;
-    int partyHeld;
+    bool partyDragging;
+    int partyHeld, partyDragTo;
     int monScroll, boxCursor;
     int bagCursor, bagCursorPocket, bagRowCount, dexCursor, dexPaneKey, pageStrip, pageTab;
     int bagSort; // the bag's SORT: DEFAULT, NAME, COUNT

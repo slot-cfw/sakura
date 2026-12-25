@@ -351,6 +351,18 @@ static bool box(int dx, int dy, bool a, bool select) {
     return kept;
 }
 
+static void drag(int from, int to, const char* name) {
+    const struct pd_hit a = *hit(from), b = *hit(to);
+    const int x0 = a.x + a.w / 2, y0 = a.y + a.h / 2, x1 = b.x + b.w / 2, y1 = b.y + b.h / 2;
+    for (int i = 0; i <= 8; i++) {
+        pd_ui_touch(&ui, x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * i / 8, true);
+        draw();
+    }
+    if (name) shot(name);
+    pd_ui_touch(&ui, x1, y1, false);
+    draw();
+}
+
 static void test_party(int w, int h, bool dark) {
     start(w, h, PD_TAB_PARTY, dark);
     host.canSwitchParty = true;
@@ -482,6 +494,35 @@ static void test_party(int w, int h, bool dark) {
     assert(!pd_ui_party_hold(&ui, 0) && !ui.partyHeld);
     snap.inBattle = false;
     ui.focusId = -1;
+    draw();
+    drag(HIT_SLOT + 1, HIT_SLOT + 4, "dragged");
+    assert(ui.action == PD_ACTION_PARTY_SWAP && ui.switchFrom == 1 && ui.switchTo == 4 && ui.partyMoving && ui.summarySlot < 0);
+    ui.action = PD_ACTION_NONE;
+    drag(HIT_SLOT, HIT_SLOT + 1, NULL);
+    assert(ui.action == PD_ACTION_NONE && ui.summarySlot < 0);
+    ui.partyMoving = false;
+    drag(HIT_SLOT + 2, HIT_TAB + PD_TAB_BAG, NULL);
+    assert(ui.action == PD_ACTION_NONE && !ui.partyHeld && ui.tab == PD_TAB_PARTY && ui.summarySlot < 0);
+    const struct pd_hit* card = hit(HIT_SLOT + 2);
+    const int cx = card->x + 30, cy = card->y + 20;
+    pd_ui_touch(&ui, cx, cy, true);
+    pd_ui_touch(&ui, cx + 40, cy + 10, true);
+    draw();
+    assert(ui.partyHeld == 3);
+    pd_ui_touch(&ui, cx + 40, cy + 10, false);
+    draw();
+    assert(ui.action == PD_ACTION_NONE && !ui.partyHeld && ui.summarySlot < 0);
+    pd_ui_touch(&ui, cx, cy, true);
+    pd_ui_touch(&ui, cx + 6, cy + 5, true);
+    draw();
+    pd_ui_touch(&ui, cx + 6, cy + 5, false);
+    draw();
+    assert(ui.summarySlot == 2 && pd_ui_back(&ui));
+    snap.inBattle = true;
+    draw();
+    drag(HIT_SLOT, HIT_SLOT + 1, NULL);
+    assert(ui.action == PD_ACTION_NONE && ui.summarySlot < 0 && !ui.partyHeld);
+    snap.inBattle = false;
     draw();
     snprintf(ui.boxMessage, sizeof ui.boxMessage, "It was stored.");
     draw();

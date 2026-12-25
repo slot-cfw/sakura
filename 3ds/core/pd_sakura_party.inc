@@ -114,7 +114,9 @@ bool ui_party_cards(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game*
         if (ui->pressedId == HIT_SLOT + i) selected = i;
     int from = -1, to = -1;
     if (ui->tab == PD_TAB_PARTY && ui->partyMoving) from = ui->switchFrom, to = ui->switchTo;
-    else if (ui->tab == PD_TAB_PARTY && ui->partyHeld) from = ui->partyHeld - 1, to = selected >= 0 ? selected : from;
+    else if (ui->tab == PD_TAB_PARTY && ui->partyHeld) from = ui->partyHeld - 1, to = ui->partyDragging ? ui->partyDragTo : selected;
+    if (from >= 0 && to < 0) to = from;
+    if (from >= 0) selected = to;
     for (int i = 0; i < s->partyCount; i++) {
         const int x = MARGIN + i % 2 * (w + gap), y = CONTENT_Y + i / 2 * (h + gap), mon = i == to ? from : i == from ? to : i;
         if (mon < 0 || mon >= s->partyCount) continue;
@@ -126,8 +128,30 @@ bool ui_party_cards(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game*
     return true;
 }
 
+bool ui_party_drag(struct pd_ui* ui, int x, int y, int id) {
+    const int over = id >= HIT_SLOT && id < HIT_SLOT + PD_PARTY_SIZE ? id - HIT_SLOT : -1;
+    if (!ui->partyDragging) {
+        const int from = ui->pressedId - HIT_SLOT;
+        if (!ui->partyCards || !ui->summaryCanSwitch || ui->partyMoving || ui->partyHeld || from < 0 || from >= PD_PARTY_SIZE ||
+            (over == from && abs(x - ui->touchX0) < 14 && abs(y - ui->touchY0) < 14)) return false;
+        ui->partyDragging = true;
+        ui->partyHeld = from + 1;
+        ui->pressedId = -1;
+    }
+    ui->partyDragTo = over;
+    return true;
+}
+
+bool ui_party_drop(struct pd_ui* ui) {
+    if (!ui->partyDragging) return false;
+    ui->partyDragging = false;
+    if (ui->partyHeld && ui->partyDragTo >= 0) ui_press(ui, HIT_SLOT + ui->partyDragTo);
+    ui->partyHeld = 0;
+    return true;
+}
+
 bool pd_ui_party_hold(struct pd_ui* ui, int slot) {
-    if (ui->partyMoving || *ui->boxMessage) return true;
+    if (ui->partyDragging || ui->partyMoving || *ui->boxMessage) return true;
     if (slot < 0 || slot >= PD_PARTY_SIZE) return true;
     if (ui->partyHeld) ui_press(ui, HIT_SLOT + slot);
     else if (!ui->summaryCanSwitch) return false;

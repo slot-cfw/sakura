@@ -1231,6 +1231,7 @@ bool pd_ui_touch(struct pd_ui* ui, int x, int y, bool down) {
             if (abs(x - ui->touchX0) > DRAG_SLOP || abs(y - ui->touchY0) > DRAG_SLOP) ui->dragging = true;
             return true;
         }
+        if (ui_party_drag(ui, x, y, id)) return true;
         // ... a list's bar follows the stylus: the thumb's middle under it ...
         if (ui->barDragging) {
             int* scroll = scroll_target(ui), span = ui->barH - ui->barThumb;
@@ -1277,6 +1278,7 @@ bool pd_ui_touch(struct pd_ui* ui, int x, int y, bool down) {
     }
     if (!ui->touching) return false;
     ui->touching = false;
+    if (ui_party_drop(ui)) return true;
     if (ui->boxDragFrom >= 0) {
         const int from = ui->boxDragFrom, to = ui->boxDragTo;
         ui->boxDragFrom = ui->boxDragTo = -1;

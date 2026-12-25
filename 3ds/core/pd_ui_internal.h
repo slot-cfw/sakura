@@ -32,6 +32,8 @@ bool ui_settings_adjustable(const struct pd_ui* ui);
 int ui_pick_measure(struct pd_ui* ui, int* current);
 bool ui_bag_step(struct pd_ui* ui, int dir);
 bool ui_dex_step(struct pd_ui* ui, int dir);
+bool ui_party_drag(struct pd_ui*, int x, int y, int id);
+bool ui_party_drop(struct pd_ui*);
 bool ui_party_cards(struct pd_ui*, struct pd_canvas*, const struct pd_game*, const struct pd_snapshot*);
 bool ui_mon_page(struct pd_ui*, struct pd_canvas*, const struct pd_game*, const struct pd_mon*, int prev, int next);
 bool ui_box_place(struct pd_ui*, struct pd_canvas*, const struct pd_game*, const struct pd_mon*);
