@@ -46,9 +46,11 @@ static bool bag_browsing(const struct pd_ui *u) {
 }
 static bool page_cursor(const struct pd_ui *u) {
   return u->overlay == PD_OVERLAY_NONE && !u->itemPicking &&
-         ((u->tab == PD_TAB_BAG && u->bagGrid) || (u->tab == PD_TAB_DEX && u->dexSplit));
+         ((u->tab == PD_TAB_BAG && u->bagGrid) || (u->tab == PD_TAB_DEX && u->dexSplit) || u->monPage || u->boxGrid);
 }
 static bool page_control(struct pd_ui *u, int dx, int dy, bool accept, bool select) {
+  if (u->monPage) return pd_ui_mon_control(u, dx, dy, accept, select);
+  if (u->boxGrid) return pd_ui_boxes_control(u, dx, dy, accept, select);
   return u->tab == PD_TAB_BAG ? pd_ui_bag_grid_control(u, dx, dy, accept, select)
                               : pd_ui_dex_split_control(u, dx, dy, accept, select);
 }
@@ -57,7 +59,8 @@ static bool focusable(const struct pd_ui *u, int id) {
   if (bag_browsing(u)) return id >= HIT_BAG_ROW && id < HIT_BAG_ROW_END;
   return !(id >= HIT_TAB && id < HIT_TAB + PD_TAB_COUNT) && !(id >= HIT_BAG_TAB && id < HIT_BAG_LIST) && id != HIT_MORE && id != HIT_FF && id != HIT_SCRIM &&
          id != HIT_SHOULDER_L && id != HIT_SHOULDER_R && id != HIT_SCROLL_BAR &&
-         id != HIT_BAG_LIST && id != HIT_DEX_LIST && id != HIT_GUIDE_LIST && id != HIT_SETTINGS_LIST && id != HIT_HUNT_LIST && id != HIT_MISSION_LIST;
+         id != HIT_BAG_LIST && id != HIT_DEX_LIST && id != HIT_GUIDE_LIST && id != HIT_SETTINGS_LIST && id != HIT_HUNT_LIST && id != HIT_MISSION_LIST &&
+         !(id == HIT_MAP && u->mapSide && pd_ui_map_area_shown());
 }
 // A window over the screen (the guide's notice, a picker, PLACES) starts with its scrim: the cursor stays on what
 // comes after it - the screen under the window can't be reached (or pressed) while it's open.
@@ -147,8 +150,10 @@ static void focus_activate(struct pd_ui *u) {
   if (map_cursor_active(u)) {
     // Call the map's existing selection directly: overlaid map buttons must
     // not intercept a tile in the top-right corner of the grid.
-    u->touchX0 = h->x + (mapCursor.tx * 8 + 4) * h->w / mapCursor.mapW;
-    u->touchY0 = h->y + (mapCursor.ty * 8 + 4) * h->h / mapCursor.mapH;
+    int x, y, w, tall;
+    if (!pd_ui_map_tile(mapCursor.tx, mapCursor.ty, &x, &y, &w, &tall)) return;
+    u->touchX0 = x + w / 2;
+    u->touchY0 = y + tall / 2;
     ui_map_act(u, HIT_MAP);
     mapCursor.sel = u->mapSel;
     mapCursor.dungeon = u->mapDungeon;
@@ -161,11 +166,49 @@ static void focus_activate(struct pd_ui *u) {
     pd_ui_touch(u, h->x + h->w / 2, h->y + h->h / 2, false);
   }
 }
+static void map_tile_step(struct pd_ui *u, int dx, int dy) {
+  mapCursor.tx += dx;
+  mapCursor.ty += dy;
+  if (mapCursor.tx < mapCursor.minX) mapCursor.tx = mapCursor.minX;
+  if (mapCursor.tx > mapCursor.maxX) mapCursor.tx = mapCursor.maxX;
+  if (mapCursor.ty < mapCursor.minY) mapCursor.ty = mapCursor.minY;
+  if (mapCursor.ty > mapCursor.maxY) mapCursor.ty = mapCursor.maxY;
+  focusId = HIT_MAP;
+  focus_activate(u);
+}
+static bool map_side_control(struct pd_ui *u, int dx, int dy, bool accept, bool back, bool places, bool *close) {
+  int ids[8], at = -1;
+  const int count = pd_ui_map_side(ids, 8);
+  for (int i = 0; i < count; i++)
+    if (focusId == ids[i]) at = i;
+  if (places) {
+    ui_map_act(u, HIT_MAP_PLACES);
+  } else if (at < 0) {
+    focusId = HIT_MAP;
+    if (back || (dx > 0 && mapCursor.tx >= mapCursor.maxX)) focusId = ids[0];
+    else if (accept) ui_map_act(u, HIT_MAP_ME);
+    else if (dx || dy) map_tile_step(u, dx, dy);
+  } else if (back) {
+    if (u->moreOpened) u->overlay = PD_OVERLAY_MORE;
+    else *close = true;
+    focusId = HIT_MAP;
+  } else if (accept) {
+    ui_map_act(u, ids[at]);
+  } else if (dx < 0) {
+    focusId = HIT_MAP;
+  } else if (dy > 0 && at == count - 1) {
+    bar_enter(u);
+  } else if (at + dy >= 0) {
+    focusId = ids[at + dy];
+  }
+  return true;
+}
 // The map art and hit IDs are native to this core; the grid/button transitions
 // are the same as the DS companion.
 static bool map_control(struct pd_ui *u, int dx, int dy, bool accept, bool back, bool places, bool *close) {
   if (u->tab != PD_TAB_MAP || u->overlay != PD_OVERLAY_NONE || !mapCursor.ready)
     return false;
+  if (u->mapSide) return map_side_control(u, dx, dy, accept, back, places, close);
   const int buttons[] = {HIT_MAP_PLACES, HIT_MAP_ME, HIT_MAP_FLY, HIT_MAP_REGION};
   int ids[sizeof buttons / sizeof buttons[0]], count = 0, action = -1;
   for (unsigned i = 0; i < sizeof buttons / sizeof buttons[0]; ++i) {
@@ -355,13 +398,9 @@ static void focus_draw(struct pd_ui *u, int focus) {
   struct pd_hit *h = &u->hits[focus];
   struct pd_hit tile;
   if (map_cursor_active(u)) {
-    int x = mapCursor.tx * 8, y = mapCursor.ty * 8;
-    int mw = mapCursor.mapW, mh = mapCursor.mapH;
-    tile = (struct pd_hit){h->x + x * h->w / mw,
-                          h->y + y * h->h / mh,
-                          (x + 8) * h->w / mw - x * h->w / mw,
-                          (y + 8) * h->h / mh - y * h->h / mh,
-                          HIT_MAP, false};
+    int x, y, w, tall;
+    if (!pd_ui_map_tile(mapCursor.tx, mapCursor.ty, &x, &y, &w, &tall)) return;
+    tile = (struct pd_hit){x, y, w, tall, HIT_MAP, false};
     h = &tile;
     pd_fill(&canvas, h->x - 1, h->y - 1, h->w + 2, 1, 0x202828);
     pd_fill(&canvas, h->x - 1, h->y + h->h, h->w + 2, 1, 0x202828);

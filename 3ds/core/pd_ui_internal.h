@@ -32,6 +32,12 @@ bool ui_settings_adjustable(const struct pd_ui* ui);
 int ui_pick_measure(struct pd_ui* ui, int* current);
 bool ui_bag_step(struct pd_ui* ui, int dir);
 bool ui_dex_step(struct pd_ui* ui, int dir);
+bool ui_party_cards(struct pd_ui*, struct pd_canvas*, const struct pd_game*, const struct pd_snapshot*);
+bool ui_mon_page(struct pd_ui*, struct pd_canvas*, const struct pd_game*, const struct pd_mon*, int prev, int next);
+void ui_mon_page_open(struct pd_ui*, int page);
+bool ui_mon_step(struct pd_ui*, int dir);
+bool ui_map_step(struct pd_ui*);
+void ui_press(struct pd_ui*, int id);
 bool ui_summary_step(struct pd_ui* ui, int dir);
 void ui_settings_tapped(struct pd_ui* ui, int id);
 
@@ -84,6 +90,8 @@ enum {
     HIT_CENTER_FORGET = 6191,
     HIT_CENTER_NICKNAME = 6192,
     HIT_CENTER_MOVE = 6193, // + 0..3: FORGET's pick
+    HIT_SUMMARY_PAGE = 6200,
+    HIT_SUMMARY_LIST = 6204,
     HIT_YES = 800,
     HIT_NO = 801,
     HIT_SCRIM = 802,

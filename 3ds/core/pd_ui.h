@@ -809,7 +809,8 @@ struct pd_ui {
     // list), and which dex shows (-1 = the save's own: National once it has
     // it, else the regional one).
     int dexScroll, dexOpen, dexNational;
-    bool bagGrid, dexSplit, pageFollow;
+    bool bagGrid, dexSplit, pageFollow, monPage, boxGrid, mapSide;
+    int monScroll, boxCursor;
     int bagCursor, bagCursorPocket, bagRowCount, dexCursor, dexPaneKey, pageStrip, pageTab;
     int bagSort; // the bag's SORT: DEFAULT, NAME, COUNT
     int dexSection, dexPageScroll, dexPageMax; // the entry's INFO / EVOLVE / AREA / MOVES
@@ -951,6 +952,10 @@ void pd_ui_bag_cycle_sort(struct pd_ui*);
 bool pd_ui_top_tab(struct pd_ui*, int dir);
 bool pd_ui_bag_grid_control(struct pd_ui*, int dx, int dy, bool accept, bool sort);
 bool pd_ui_dex_split_control(struct pd_ui*, int dx, int dy, bool accept, bool select);
+bool pd_ui_mon_control(struct pd_ui*, int dx, int dy, bool accept, bool select);
+bool pd_ui_boxes_control(struct pd_ui*, int dx, int dy, bool accept, bool select);
+bool pd_ui_map_tile(int tx, int ty, int* x, int* y, int* w, int* h);
+int pd_ui_map_side(int* ids, int cap);
 // The tab bar's D-pad step: the key after / before `key` in `keys` (the tabs in the order they are drawn), the ends
 // stopping the cursor; a key not among them starts from the first.
 int pd_ui_bag_tab_step(const int* keys, int count, int key, int dy);

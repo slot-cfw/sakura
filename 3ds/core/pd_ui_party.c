@@ -15,6 +15,7 @@
 #include "pd_experience.h"
 #include "pd_ui_internal.h"
 #include "pd_card_scale.h"
+#include "pd_sakura.h"
 
 static bool party_egg(const struct pd_ui* ui, const struct pd_mon* m) {
     return ui && ui->partySource && ui->partySource->egg ? ui->partySource->egg(ui->partySource->ctx, m) : m->egg || m->species == PD_SPECIES_EGG;
@@ -1838,6 +1839,8 @@ static void slot_tag(struct pd_canvas* c, int x, int y, int w, const char* text,
     ui_game_tag(c, x + w - tw - 4, y + 7, text, fill, 0xFFFFFF, 0);
 }
 
+#include "pd_sakura_party.inc"
+
 void ui_party_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s,
                   const struct pd_host_info* host) {
     ui->summaryCanSwitch = host && host->canSwitchParty && s->partyCount > 1 && !s->inBattle;
@@ -1860,17 +1863,24 @@ void ui_party_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g
     if (!ui->summaryCanSwitch || ui->summarySlot < 0) ui->summarySwitching = false;
     if (ui->summarySwitching) {
         // SWITCH (MonDetailScreen's): the party in the summary's place, a window under it saying what to do, CANCEL.
-        const int barH = 26, y = c->h - barH - 2;
+        const int barH = sk_fits(c) ? sk_size().strip : 26, y = c->h - barH - (sk_fits(c) ? 0 : 2);
         struct pd_canvas grid = *c;
         grid.h = y - 2;
         if (grid.cy1 > grid.h) grid.cy1 = grid.h;
-        ui_party_grid(ui, &grid, g, s, -1, 0);
+        if (!ui_party_cards(ui, &grid, g, s)) ui_party_grid(ui, &grid, g, s, -1, 0);
         int w = c->w - 2 * MARGIN, f = pd_title_box(c, MARGIN, y, w, barH, PD_TITLE_FILL);
         pd_text(c, MARGIN + f + 6, pd_text_y(y, barH), pd_tr("Choose a POKéMON."), PD_TITLE_TEXT, PD_TITLE_SHADOW);
-        ui_button(ui, c, MARGIN + w - f - 64, y + (barH - 20) / 2, 60, 20, "CANCEL", HIT_SWITCH_CANCEL);
+        const int cw = sk_fits(c) ? 90 : 60, ch = sk_fits(c) ? barH - 2 * f : 20;
+        ui_button(ui, c, MARGIN + w - f - cw - (sk_fits(c) ? 0 : 4), y + (barH - ch) / 2, cw, ch, "CANCEL", HIT_SWITCH_CANCEL);
         return;
     }
     if (ui->summarySlot >= 0) {
+        const int count = s->partyCount, at = ui->summarySlot;
+        if (!(host && host->canTake) && ui_mon_page(ui, c, g, &s->party[at], count > 1 ? HIT_SUMMARY_MON + (at + count - 1) % count : 0,
+                                                    count > 1 ? HIT_SUMMARY_MON + (at + 1) % count : 0)) {
+            if (*ui->boxMessage) ui_box_message(ui, c);
+            return;
+        }
         if (ui->handheldParty && !ui->boxMoves && !(host && host->canTake)) {
             native_summary_view(ui, c, g, s);
             return;
@@ -1882,7 +1892,7 @@ void ui_party_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g
         if (*ui->boxMessage) ui_box_message(ui, c);
         return;
     }
-    ui_party_grid(ui, c, g, s, -1, 0);
+    if (!ui_party_cards(ui, c, g, s)) ui_party_grid(ui, c, g, s, -1, 0);
     if (*ui->boxMessage) ui_box_message(ui, c);
 }
 

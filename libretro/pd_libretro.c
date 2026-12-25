@@ -7444,7 +7444,7 @@ RETRO_API void retro_run(void) {
   if (missionsOk && ui.tab == PD_TAB_MISSIONS && (frames % 30 == 0 || !missionLog.valid))
     pd_missions_read(&missionLog, &game, pd_lr_read_memory, core);
   if (boxesOk && (ui.tab == PD_TAB_BOXES || ui.overlay == PD_OVERLAY_PICK_BOX) &&
-      (frames % 30 == 0 || ui.boxShown != boxes.shown))
+      (frames % 30 == 0 || !boxes.boxCount || ui.boxShown != boxes.shown))
     pd_boxes_read(&boxes, &game, pd_lr_read_memory, core, ui.boxShown);
   companionWas = companion;
   frames++;

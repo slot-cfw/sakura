@@ -88,6 +88,14 @@ static inline void sk_strip(struct pd_ui* ui, struct pd_canvas* c, int x, int y,
     }
 }
 
+static inline void sk_picture(struct pd_canvas* c, int x, int y, int size, const uint32_t* px, int from) {
+    for (int j = 0; px && j < size; j++)
+        for (int i = 0; i < size; i++) {
+            const uint32_t v = px[j * from / size * from + i * from / size];
+            if (!(v & 0xFF000000u)) pd_put(c, x + i, y + j, v);
+        }
+}
+
 struct sk_ink {
     uint32_t text, shadow, value, valueShadow, muted, mutedShadow;
 };
@@ -112,9 +120,12 @@ static inline int sk_scroll(struct pd_ui* ui, int scroll, int top, int h, int to
     return ui_clamp_scroll(scroll, total, view);
 }
 
-static inline void sk_enter(struct pd_ui* ui) {
-    if (ui->pageTab == (int) ui->tab) return;
-    ui->pageTab = (int) ui->tab;
+static inline void sk_enter_page(struct pd_ui* ui, int mode) {
+    const int key = (int) ui->tab + 64 * mode;
+    if (ui->pageTab == key) return;
+    ui->pageTab = key;
     ui->pageStrip = 0;
     ui->pageFollow = true;
 }
+
+static inline void sk_enter(struct pd_ui* ui) { sk_enter_page(ui, 0); }

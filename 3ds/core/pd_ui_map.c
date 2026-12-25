@@ -13,11 +13,12 @@
 #include "pd_games.h"
 #include "pd_gb.h"
 #include "pd_ui_internal.h"
+#include "pd_sakura.h"
 
 #define FRAME 5
 #define MAX_RECTS 8
 // The most MapScreen stretches the map to fill the tab (MAX_MAP_STRETCH); past it the map keeps its shape.
-#define PLACE_ROW pd_list_row(18)
+#define PLACE_ROW (ui_bar_height ? sk_size().line : pd_list_row(18))
 #define CURSOR 0xFFFFFF
 #define CURSOR_ARM 5
 #define CURSOR_THICK 2
@@ -427,6 +428,8 @@ static void draw_marker(struct pd_canvas* c, bool hidden, int cx, int cy, int ce
     }
 }
 
+#include "pd_sakura_map.inc"
+
 static void area_pane(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s,
                       const struct pd_host_info* host, const struct pd_area* a) {
     const struct pd_area_tables* t = area_tables(g, host);
@@ -449,7 +452,11 @@ static void area_pane(struct pd_ui* ui, struct pd_canvas* c, const struct pd_gam
     // The room: the tab under a bar of buttons, a row of floor chips under it when the area has more than one.
     const int barH = 24, chipsH = a->count > 1 ? 26 : 0;
     const int top = CONTENT_Y + barH + 2;
-    const int aw = c->w - 2 * MARGIN - 2 * FRAME, ah = c->h - top - MARGIN - 2 * FRAME - chipsH;
+    const bool side = sk_fits(c);
+    const int floorsH = side && a->count > 1 ? sk_size().strip + sk_size().gap : 0;
+    const int foot = sk_size().line + sk_size().gap + floorsH;
+    const int aw = side ? c->w - 2 * MARGIN - sk_map_side_width() - sk_size().gap - 2 : c->w - 2 * MARGIN - 2 * FRAME;
+    const int ah = side ? c->h - CONTENT_Y - foot - 2 : c->h - top - MARGIN - 2 * FRAME - chipsH;
     // ZOOM: the game's own size around the player (or the floor's middle), within the map; else fitted, centred.
     const bool onFloor = shown == here;
     // A Game Boy town or route has the maps it joins round it: the map itself starts at the floor's origin.
@@ -480,7 +487,8 @@ static void area_pane(struct pd_ui* ui, struct pd_canvas* c, const struct pd_gam
     view.h = h > 0 ? h : 1;
     view.x = MARGIN + FRAME + (aw - view.w) / 2;
     view.y = top + FRAME + (ah - view.h) / 2;
-    frame(c, view.x - FRAME, view.y - FRAME, view.w + 2 * FRAME, view.h + 2 * FRAME);
+    if (side) sk_map_view(ui, c, mw, mh, foot, true);
+    else frame(c, view.x - FRAME, view.y - FRAME, view.w + 2 * FRAME, view.h + 2 * FRAME);
     pd_clip(c, view.x, view.y, view.w, view.h);
     draw_page(c, px);
     // A pixel of the markers' and the head's art: never below a canvas pixel.
@@ -520,6 +528,14 @@ static void area_pane(struct pd_ui* ui, struct pd_canvas* c, const struct pd_gam
         snprintf(title, sizeof title, "%s  %s", place ? place : "", f->label);
     } else {
         snprintf(title, sizeof title, "%s", place ? place : "");
+    }
+    if (side) {
+        const char* labels[3] = { "REGION MAP", ui->areaZoom ? "ZOOM OUT" : "ZOOM", "ME" };
+        const int ids[3] = { HIT_MAP_REGION, HIT_MAP_ZOOM, HIT_MAP_ME };
+        sk_map_side(ui, c, labels, ids, !onFloor && here >= 0 ? 3 : 2);
+        sk_map_name(c, title, NULL, 0, 0, floorsH);
+        if (floorsH) sk_area_floors(ui, c, a, shown, here);
+        return;
     }
     buttonRight = c->w - MARGIN;
     buttonTop = CONTENT_Y;
@@ -632,7 +648,9 @@ void ui_map_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, 
     int page = ui->mapPage >= 0 ? ui->mapPage : hasPlayer ? playerPage : 0;
     if (page >= art->pages) page = 0;
     layout(c, art, page);
-    frame(c, view.x - FRAME, view.y - FRAME, view.w + 2 * FRAME, view.h + 2 * FRAME);
+    const bool side = sk_fits(c);
+    if (side) sk_map_view(ui, c, crop.r - crop.l, crop.b - crop.t, 0, false);
+    else frame(c, view.x - FRAME, view.y - FRAME, view.w + 2 * FRAME, view.h + 2 * FRAME);
     draw_page(c, art->page[page]);
 
     // What the cursor and label show: the tapped place, else where the player is.
@@ -662,6 +680,20 @@ void ui_map_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, 
     if (hasPlayer && page == playerPage && art->hasHead[gender]) draw_head(c, art->head[gender], ptx, pty);
     pd_unclip(c);
     for (int i = 0; i < n; i++) cursor_pixels(c, rects[i].x * 8, rects[i].y * 8, rects[i].w * 8, rects[i].h * 8, ui->mapBlink, g->kind == PD_GAME_GB ? PD_GB_INK : CURSOR);
+    const bool toArea = (area && ui->mapPage < 0 && ui->mapSel < 0 && ui->mapDungeon < 0) ||
+                        (ui->mapSel >= 0 && place_area(g, host, ui->mapDungeon >= 0 ? ui->mapDungeon : ui->mapSel));
+    if (side) {
+        const char* labels[6] = { "PLACES", "ME" };
+        int ids[6] = { HIT_MAP_PLACES, HIT_MAP_ME }, count = 2;
+        if (toArea) labels[count] = "AREA MAP", ids[count++] = HIT_MAP_AREA;
+        if (host && host->flyReady) labels[count] = "FLY", ids[count++] = HIT_MAP_FLY;
+        if (art->pages > 1) labels[count] = pd_map_page_name(g, (page + 1) % art->pages), ids[count++] = HIT_MAP_REGION;
+        if (host && host->flightReady) labels[count] = host->flying ? "LAND" : "TAKE OFF", ids[count++] = HIT_MAP_TAKE_OFF;
+        ui_add_hit(ui, view.x, view.y, view.w, view.h, HIT_MAP);
+        sk_map_side(ui, c, labels, ids, count);
+        sk_map_name(c, name, dungeon, n ? sx(rects[0].x * 8 + rects[0].w * 8) : 0, n ? sy(rects[0].y * 8 + rects[0].h * 8) : 0, 0);
+        return;
+    }
     int below = label(c, g, name, dungeon);
     ui_add_hit(ui, view.x, view.y, view.w, view.h, HIT_MAP);
 
@@ -683,8 +715,7 @@ void ui_map_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, 
     }
     // AREA MAP: the player's place has a map of its own (outdoors or in), its own map a button away; or the place picked
     // on the map has one (the app's pick card).
-    if ((area && ui->mapPage < 0 && ui->mapSel < 0 && ui->mapDungeon < 0) ||
-        (ui->mapSel >= 0 && place_area(g, host, ui->mapDungeon >= 0 ? ui->mapDungeon : ui->mapSel))) {
+    if (toArea) {
         buttonRight = view.x + view.w - 4;
         buttonTop += 26;
         map_button(ui, c, "AREA MAP", HIT_MAP_AREA);

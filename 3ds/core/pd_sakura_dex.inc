@@ -30,14 +30,6 @@ static int sk_dex_at(const struct pd_ui* ui) {
     return 0;
 }
 
-static void sk_picture(struct pd_canvas* c, int x, int y, int size, const uint32_t* px, int from) {
-    for (int j = 0; px && j < size; j++)
-        for (int i = 0; i < size; i++) {
-            const uint32_t v = px[j * from / size * from + i * from / size];
-            if (!(v & 0xFF000000u)) pd_put(c, x + i, y + j, v);
-        }
-}
-
 static void sk_types(const struct pd_game* g, int type1, int type2, char* out, size_t len) {
     const bool dual = type1 != type2 && type2 != PD_TYPE_NONE;
     snprintf(out, len, "%s%s%s", pd_type_name(g, type1), dual ? " / " : "", dual ? pd_type_name(g, type2) : "");

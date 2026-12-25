@@ -14,6 +14,7 @@
 
 // Borrowed icon pixels, 0xFF000000 transparent. Use before the next icon lookup.
 const uint32_t* pd_mon_icon_pixels(const struct pd_game* g, int species, bool shiny);
+void pd_shiny_recolor(const struct pd_game* g, int species, uint32_t* px, int n);
 // A backend whose game has no config (the DS companion: icons from the cart) gives the 32 x 32 icon (CLEAR = 0xFF000000
 // see-through) for a species: pd_mon_icon_pixels and pd_draw_mon_icon_shiny ask this first when g has no cfg.
 extern const uint32_t* (*pd_mon_icon_hook)(int species, bool shiny);

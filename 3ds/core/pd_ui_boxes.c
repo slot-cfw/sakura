@@ -10,6 +10,7 @@
 #include "pd_tables.h"
 #include "pd_ui_internal.h"
 #include "pd_wallpapers_gen.h"
+#include "pd_sakura.h"
 
 #define PC_FRAME 0x52525A
 #define PC_PANEL_TOP 0x73737B
@@ -199,11 +200,14 @@ static int fill_column(const struct pd_boxes* b, int shown, int* at) {
 }
 
 void ui_box_message(struct pd_ui* ui, struct pd_canvas* c) {
+    if (sk_fits(c)) ui_add_hit(ui, 0, 0, c->w, c->h, HIT_SCRIM);
     int w = c->w - 2 * MARGIN, h = 52, x = MARGIN, y = (c->h - h) / 2 - 16;
     int f = pd_title_box(c, x, y, w, h, PD_TITLE_FILL);
     pd_text_wrap(c, x + f + 6, y + f + 2, w - 2 * f - 52, pd_lh(15), 3, ui->boxMessage, PD_TITLE_TEXT, PD_TITLE_SHADOW);
     ui_button(ui, c, x + w - f - 40, y + (h - 22) / 2, 36, 22, "OK", HIT_BOX_MESSAGE);
 }
+
+#include "pd_sakura_boxes.inc"
 
 void ui_boxes_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s) {
     const struct pd_boxes* b = ui->boxes;
@@ -214,25 +218,32 @@ void ui_boxes_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g
     if (ui->boxSwapPick) {
         char buf[80], name[32];
         struct pd_canvas grid = *c;
-        grid.h -= 34;
+        const int barH = sk_fits(c) ? sk_size().strip + 2 : 30;
+        grid.h -= barH + 4;
         if (grid.cy1 > grid.h) grid.cy1 = grid.h;
-        ui_party_grid(ui, &grid, g, s, -1, 0);
+        if (!ui_party_cards(ui, &grid, g, s)) ui_party_grid(ui, &grid, g, s, -1, 0);
         const struct pd_mon* m = ui->boxSlot >= 0 ? &b->mons[ui->boxSlot] : NULL;
         snprintf(buf, sizeof(buf), pd_tr(s->partyCount >= PD_PARTY_SIZE ? "Party full: swap %s with which POKéMON?" : "Swap %s with which POKéMON?"),
                  m ? shown_name(m, name, sizeof(name)) : "");
-        int y = c->h - 32, w = c->w - 2 * MARGIN;
-        int f = pd_title_box(c, MARGIN, y, w, 30, PD_TITLE_FILL);
-        pd_text_wrap(c, MARGIN + f + 4, y + f, w - 2 * f - 64, pd_lh(13), 2, buf, PD_TITLE_TEXT, PD_TITLE_SHADOW);
-        ui_button(ui, c, MARGIN + w - f - 54, y + 5, 50, 20, "CANCEL", HIT_BOX_CANCEL);
+        int y = c->h - barH - (sk_fits(c) ? 0 : 2), w = c->w - 2 * MARGIN;
+        int f = pd_title_box(c, MARGIN, y, w, barH, PD_TITLE_FILL);
+        const int cw = sk_fits(c) ? 80 : 50, ch = sk_fits(c) ? barH - 2 * f : 20;
+        pd_text_wrap(c, MARGIN + f + 4, y + f, w - 2 * f - cw - 14, pd_lh(13), 2, buf, PD_TITLE_TEXT, PD_TITLE_SHADOW);
+        ui_button(ui, c, MARGIN + w - f - cw - (sk_fits(c) ? 0 : 4), y + (barH - ch) / 2, cw, ch, "CANCEL", HIT_BOX_CANCEL);
         return;
     }
     if (ui->boxSummary >= 0 && b->has[ui->boxSummary]) {
-        int shown = 0, n = fill_column(b, ui->boxSummary, &shown);
-        ui_mon_summary(ui, c, g, s, &b->mons[ui->boxSummary], column, n, shown, false, ui->boxMoves ? pd_tr("WITHDRAW") : NULL);
+        int shown = 0, n = 0;
+        if (!sk_box_mon(ui, c, g, b)) n = fill_column(b, ui->boxSummary, &shown);
+        if (n) ui_mon_summary(ui, c, g, s, &b->mons[ui->boxSummary], column, n, shown, false, ui->boxMoves ? pd_tr("WITHDRAW") : NULL);
         if (*ui->boxMessage) ui_box_message(ui, c);
         return;
     }
     ui->boxSummary = -1;
+    if (sk_boxes(ui, c, g, b)) {
+        if (*ui->boxMessage) ui_box_message(ui, c);
+        return;
+    }
     backdrop(c);
     int shownBox = b->shown;
     int px = MARGIN, py = 3, ph = c->h - 5;
@@ -271,7 +282,8 @@ void ui_boxes_overlay(struct pd_ui* ui, struct pd_canvas* c) {
     const struct pd_boxes* b = ui->boxes;
     if (!b) return;
     int cols = 3, rows = (b->boxCount + cols - 1) / cols, x = MARGIN, w = c->w - 2 * MARGIN;
-    int rowH = 20, top = 22, y = (c->h - rows * rowH - top - 16) / 2;
+    const bool big = ui_bar_height && c->w >= 320;
+    int rowH = big ? sk_size().line : 20, top = 22, y = (c->h - rows * rowH - top - 16) / 2;
     if (y < 2) y = 2;
     int f = pd_list_box(c, x, y, w, rows * rowH + top + 12);
     pd_text(c, x + f + 6, y + f, ui->boxDepositing ? pd_tr("Deposit in which BOX?") : pd_tr("BOXES"), PD_LABEL, PD_LABEL_SHADOW);
@@ -279,6 +291,7 @@ void ui_boxes_overlay(struct pd_ui* ui, struct pd_canvas* c) {
     for (int i = 0; i < b->boxCount; i++) {
         int cx = gx + (i % cols) * gw, cy = gy + (i / cols) * rowH;
         bool on = i == b->shown;
+        if (on && big) ui->startId = HIT_BOX_PICK + i;
         if (on || ui->pressedId == HIT_BOX_PICK + i) pd_fill(c, cx, cy, gw - 2, rowH - 1, PD_ROW_SELECTED);
         char text[40];
         snprintf(text, sizeof(text), "%s %d/30", b->names[i], b->count[i]);
@@ -323,6 +336,7 @@ bool ui_boxes_act(struct pd_ui* ui, int id, const struct pd_snapshot* s) {
         *ui->boxMessage = 0;
         return true;
     }
+    if (sk_boxes_act(ui, id, s)) return true;
     if (ui->boxSwapPick) {
         if (id == HIT_BOX_CANCEL) {
             ui->boxSwapPick = false;
@@ -343,6 +357,8 @@ bool ui_boxes_act(struct pd_ui* ui, int id, const struct pd_snapshot* s) {
         }
         if (id >= HIT_SUMMARY_MON && id < HIT_SUMMARY_MON + PD_PARTY_SIZE) {
             ui->boxSummary = columnSlots[id - HIT_SUMMARY_MON];
+            ui->summaryMove = -1;
+            ui->summaryLearnRow = ui->summaryMoveRow = 0;
             ui->boxSlot = ui->boxSummary;
             return true;
         }

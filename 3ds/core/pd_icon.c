@@ -205,6 +205,24 @@ static bool shiny_icon_pal(const struct pd_game* g, uint32_t battle, int species
     return true;
 }
 
+void pd_shiny_recolor(const struct pd_game* g, int species, uint32_t* px, int n) {
+    uint16_t normal[16], shiny[16];
+    const uint32_t battle = g->cfg && !g->cfg->gb ? g->cfg->palettes : 0;
+    if (!battle || !battle_pal(g, battle, species, species, normal) ||
+        !battle_pal(g, battle + SHINY_PALETTE_TABLE_OFFSET, species, species + SHINY_PALETTE_TAG, shiny)) return;
+    uint32_t from[16], to[16];
+    for (int i = 0; i < 16; i++) {
+        from[i] = bgr555(normal[i]);
+        to[i] = bgr555(shiny[i]);
+    }
+    for (int i = 0; i < n; i++)
+        for (int k = 1; k < 16; k++)
+            if (px[i] == from[k]) {
+                px[i] = to[k];
+                break;
+            }
+}
+
 // Scale3x (AdvMAME3x) of a 16x16 icon (0 = clear): sub-pixel (sx, sy) of (x, y).
 static uint32_t icon3x(const uint32_t* p, int x, int y, int sx, int sy) {
 #define AT(xx, yy) ((xx) < 0 || (xx) > 15 || (yy) < 0 || (yy) > 15 ? 0u : p[(yy) * 16 + (xx)])

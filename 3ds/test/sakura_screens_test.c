@@ -1,3 +1,5 @@
+#include "../core/pd_area_map.h"
+#include "../core/pd_boxes.h"
 #include "../core/pd_dex.h"
 #include "../core/pd_settings.h"
 #include "../core/pd_spoilers.h"
@@ -7,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 static uint32_t pixels[512 * 384];
 static uint8_t rom[33554432];
@@ -16,6 +19,7 @@ static struct pd_canvas canvas;
 static struct pd_game game;
 static struct pd_snapshot snap;
 static struct pd_host_info host;
+static struct pd_boxes boxes;
 static const char* tag = "light";
 
 static void shot(const char* name) {
@@ -96,6 +100,44 @@ static void see(const char* name, bool caught) {
     if (caught) snap.dexCaught[n / 8] |= 1 << n % 8;
 }
 
+static int species(const char* name) { return pd_dex_species(&game, national(name)); }
+
+static int move(const char* name) {
+    char buf[40];
+    for (int i = 1; i < 355; i++)
+        if (!strcasecmp(pd_move_name(&game, i, buf, sizeof buf), name)) return i;
+    assert(!"move");
+    return 0;
+}
+
+static struct pd_mon mon(const char* name, const char* nickname, int level, int hp, int maxHp) {
+    static const char* const MOVES[] = { "TACKLE", "FRENZY PLANT", "WATER GUN", "HYPER BEAM" };
+    struct pd_mon m;
+    memset(&m, 0, sizeof m);
+    m.species = species(name);
+    snprintf(m.nickname, sizeof m.nickname, "%s", nickname);
+    m.level = level;
+    m.hp = hp;
+    m.maxHp = maxHp;
+    m.gender = level % 2 ? PD_GENDER_MALE : PD_GENDER_FEMALE;
+    m.hasExperience = true;
+    m.experience = (uint32_t) (level * level * level + level * level);
+    for (int i = 0; i < 4; i++) {
+        m.moves[i] = move(MOVES[i]);
+        m.pp[i] = 35 - i * 8;
+    }
+    m.stats.valid = m.stats.hasIvs = m.stats.hasEvs = m.stats.hasNature = m.stats.hasHiddenPower = true;
+    m.stats.nature = 3;
+    m.stats.hiddenPowerPower = 64;
+    m.stats.hiddenPowerType = 10;
+    for (int i = 0; i < 6; i++) {
+        m.stats.values[i] = i ? 40 + i * 17 : maxHp;
+        m.stats.ivs[i] = 31 - i * 3;
+        m.stats.evs[i] = i * 50;
+    }
+    return m;
+}
+
 static void start(int w, int h, enum pd_tab tab, bool dark) {
     tag = dark ? "dark" : "light";
     memset(&host, 0, sizeof host);
@@ -118,6 +160,38 @@ static void start(int w, int h, enum pd_tab tab, bool dark) {
     give(PD_POCKET_KEY, "MACH BIKE", 1);
     static const char* const SEEN[] = { "TREECKO", "GROVYLE", "POOCHYENA", "ZIGZAGOON", "WURMPLE", "SILCOON", "BEAUTIFLY", "LOTAD", "TAILLOW", "WINGULL", "MARILL" };
     for (int i = 0; i < 11; i++) see(SEEN[i], i % 5 == 1);
+    snap.party[0] = mon("SWAMPERT", "MUDKIP", 45, 142, 158);
+    snap.party[1] = mon("GARDEVOIR", "GARDEVOIR", 100, 30, 288);
+    snap.party[1].shiny = true;
+    snap.party[1].status = 8;
+    snap.party[2] = mon("WAILORD", "WWWWWWWWWW", 100, 714, 714);
+    snap.party[2].heldItem = item("ORAN BERRY");
+    snap.party[3] = mon("SKITTY", "SKITTY", 7, 0, 23);
+    snap.party[4] = mon("TROPIUS", "TROPIUS", 28, 40, 91);
+    snap.party[5] = mon("TREECKO", "EGG", 5, 20, 20);
+    snap.party[5].egg = true;
+    snap.party[5].species = PD_SPECIES_EGG;
+    snap.partyCount = 6;
+    memset(&boxes, 0, sizeof boxes);
+    boxes.ok = true;
+    boxes.boxCount = 14;
+    for (int i = 0; i < 14; i++) snprintf(boxes.names[i], sizeof boxes.names[i], "BOX %d", i + 1);
+    static const char* const BOXED[] = { "POOCHYENA", "WAILORD", "DIGLETT", "RAYQUAZA", "WURMPLE", "MAGNEMITE", "LUDICOLO", "CATERPIE", "STEELIX", "MARILL" };
+    for (int i = 0; i < 10; i++) {
+        const int at = i < 7 ? i : i * 3;
+        boxes.has[at] = true;
+        boxes.mons[at] = mon(BOXED[i], BOXED[i], 12 + i * 5, 50, 50);
+        boxes.count[0]++;
+    }
+    boxes.mons[3].shiny = true;
+    ui.boxes = &boxes;
+    ui.boxSummary = ui.boxSlot = -1;
+    ui.boxMoves = true;
+    snap.mapGroup = 0;
+    snap.mapNum = 1;
+    snap.mapsec = 8;
+    snap.x = snap.y = 10;
+    snap.posOk = true;
     pd_canvas_init(&canvas, w, h, pixels);
     draw();
 }
@@ -259,6 +333,173 @@ static void test_dex(int w, int h, bool dark) {
     pd_spoil.choice = PD_SPOIL_SHOW;
 }
 
+static bool page(int dx, int dy, bool a, bool select) {
+    const bool kept = pd_ui_mon_control(&ui, dx, dy, a, select);
+    draw();
+    return kept;
+}
+
+static bool box(int dx, int dy, bool a, bool select) {
+    const bool kept = pd_ui_boxes_control(&ui, dx, dy, a, select);
+    draw();
+    return kept;
+}
+
+static void test_party(int w, int h, bool dark) {
+    start(w, h, PD_TAB_PARTY, dark);
+    host.canSwitchParty = true;
+    draw();
+    for (int i = 0; i < 6; i++) assert(hit(HIT_SLOT + i) && hit(HIT_SLOT + i)->h >= 60);
+    shot("party");
+    tap(HIT_SLOT);
+    assert(ui.monPage && ui.summarySlot == 0 && hit(HIT_SUMMARY_MOVE)->h >= 28);
+    shot("mon-moves");
+    assert(page(0, 1, false, false) && ui.summaryMoveRow == 1 && page(0, 0, true, false) && ui.summaryMove == 1);
+    shot("mon-move");
+    assert(page(0, 1, false, false) && ui.summaryMove == 2);
+    assert(pd_ui_back(&ui) && ui.summaryMove < 0 && ui.summarySlot == 0);
+    draw();
+    assert(page(1, 0, false, false) && ui.summaryStats);
+    shot("mon-stats");
+    assert(page(1, 0, false, false) && ui.summaryLearn);
+    shot("mon-learn");
+    while (page(0, 1, false, false)) {}
+    assert(ui.summaryLearnRow > 5 && ui.monScroll > 0);
+    shot("mon-learn-end");
+    assert(page(1, 0, false, false) && ui.summaryInfo);
+    shot("mon-info");
+    assert(page(0, 1, false, false) && ui.summarySlot == 1 && ui.summaryInfo);
+    assert(page(1, 0, false, false) && ui.pageStrip == 1);
+    shot("mon-action");
+    assert(page(1, 0, false, false) && ui.pageStrip == 2 && page(1, 0, false, false) && ui.pageStrip == 2);
+    assert(page(0, 0, true, false) && ui.summarySwitching);
+    shot("switch");
+    tap(HIT_SWITCH_CANCEL);
+    assert(!ui.summarySwitching && ui.monPage);
+    tap(HIT_SUMMARY_PAGE + 1);
+    assert(ui.summaryStats && !ui.pageStrip);
+    assert(page(0, 0, false, true) && ui.summarySlot == 2);
+    shot("mon-long");
+    tap(HIT_SUMMARY_MON + 1);
+    tap(HIT_SUMMARY_MON);
+    tap(HIT_SUMMARY_MON + 5);
+    assert(ui.summarySlot == 5);
+    shot("mon-egg");
+    assert(page(0, -1, false, false) && ui.summarySlot == 4);
+    tap(HIT_SUMMARY_PC);
+    assert(ui.overlay == PD_OVERLAY_PICK_BOX && hit(HIT_BOX_PICK)->h >= 28 && ui.startId == HIT_BOX_PICK);
+    shot("box-pick");
+    assert(pd_ui_back(&ui));
+    draw();
+    tap(HIT_BACK);
+    assert(ui.summarySlot < 0);
+    snprintf(ui.boxMessage, sizeof ui.boxMessage, "It was stored.");
+    draw();
+    assert(hit(HIT_SCRIM) > hit(HIT_SLOT + 5) && hit(HIT_BOX_MESSAGE) > hit(HIT_SCRIM));
+    pd_ui_touch(&ui, 40, 40, true);
+    pd_ui_touch(&ui, 40, 40, false);
+    draw();
+    assert(ui.summarySlot < 0 && *ui.boxMessage);
+    tap(HIT_BOX_MESSAGE);
+    assert(!*ui.boxMessage && !hit(HIT_SCRIM));
+    snap.partyCount = 2;
+    draw();
+    shot("party-two");
+}
+
+static void test_boxes(int w, int h, bool dark) {
+    start(w, h, PD_TAB_BOXES, dark);
+    assert(ui.boxGrid && ui.boxCursor == 0 && hit(HIT_BOX_PREV)->w >= 44);
+    shot("boxes");
+    assert(box(1, 0, false, false) && ui.boxCursor == 1 && box(1, 0, false, false));
+    shot("boxes-small");
+    assert(box(1, 0, false, false) && ui.boxCursor == 3);
+    shot("boxes-shiny");
+    assert(box(0, 0, true, false) && ui.boxSummary == 3 && ui.monPage);
+    shot("box-mon");
+    assert(page(0, 0, false, true) && ui.boxSummary == 4 && page(0, 0, true, false) && ui.summaryMove == 0);
+    assert(pd_ui_back(&ui) && ui.boxSummary == 4 && ui.summaryMove < 0 && pd_ui_back(&ui));
+    draw();
+    assert(ui.boxGrid && ui.boxCursor == 4);
+    assert(box(0, -1, false, false) && ui.pageStrip == 2 && box(1, 0, false, false) && box(0, 0, true, false) && ui.boxShown == 1);
+    shot("boxes-strip");
+    boxes.shown = 0;
+    ui.boxShown = 0;
+    draw();
+    tap(HIT_BOX_SLOT + 1);
+    assert(ui.boxCursor == 1 && ui.boxSummary < 0);
+    ui.barFocus = true;
+    draw();
+    shot("boxes-bar");
+    ui.barFocus = false;
+    while (ui.boxCursor < 24) assert(box(0, 1, false, false));
+    assert(!box(0, 1, false, false));
+    assert(box(-1, 0, false, false) && ui.boxCursor == 24 && box(0, 1, false, false) && ui.pageStrip == 4);
+    shot("boxes-withdraw");
+    assert(box(0, 0, true, false) && ui.boxSwapPick);
+    shot("boxes-swap");
+    tap(HIT_SLOT + 1);
+    assert(ui.action == PD_ACTION_BOX_SWAP && ui.boxPartySlot == 1);
+    ui.action = PD_ACTION_NONE;
+    snprintf(ui.boxMessage, sizeof ui.boxMessage, "The box moved on.");
+    draw();
+    assert(box(0, 0, true, false) && !*ui.boxMessage);
+    snap.partyCount = 3;
+    draw();
+    tap(HIT_SUMMARY_PC);
+    assert(ui.action == PD_ACTION_BOX_WITHDRAW && ui.boxSlot == ui.boxCursor);
+}
+
+static void test_map(int w, int h, bool dark) {
+    start(w, h, PD_TAB_MAP, dark);
+    ui.areaPickShow = 0;
+    settings.mapOpensOn = 2;
+    host.flyReady = host.flightReady = host.areaMapSupported = true;
+    host.romCrc = 0x1F1C08FB;
+    draw();
+    assert(ui.mapSide && hit(HIT_MAP_AREA) && hit(HIT_MAP) && hit(HIT_MAP_PLACES) && hit(HIT_MAP_ME) && hit(HIT_MAP_FLY) && hit(HIT_MAP_TAKE_OFF));
+    shot("map");
+    int x, y, tw, th;
+    assert(pd_ui_map_tile(5, 5, &x, &y, &tw, &th));
+    ui.touchX0 = x + tw / 2;
+    ui.touchY0 = y + th / 2;
+    ui_map_act(&ui, HIT_MAP);
+    assert(ui.mapSelTx == 5 && ui.mapSelTy == 5);
+    draw();
+    shot("map-picked");
+    tap(HIT_MAP_ME);
+    assert(ui.mapSel < 0);
+    settings.mapOpensOn = 1;
+    draw();
+    assert(pd_ui_map_area_shown() && hit(HIT_MAP_REGION));
+    shot("area");
+    tap(HIT_MAP_ZOOM);
+    shot("area-zoom");
+    assert(pd_ui_top_tab(&ui, 1));
+    draw();
+    assert(!pd_ui_map_area_shown());
+    static struct pd_area cave;
+    const struct pd_area_tables* tables = pd_area_tables_for(&game, host.romCrc);
+    cave.count = 0;
+    for (int i = 0; i < 120 && cave.count < 4; i++) {
+        snap.mapGroup = 24;
+        snap.mapNum = i;
+        if (!pd_area_find(&game, tables, 24, i, &cave) || !pd_area_worth(&cave)) cave.count = 0;
+    }
+    assert(cave.count >= 4);
+    ui.areaPickShow = -1;
+    ui.areaPlace = -1;
+    draw();
+    const int here = pd_area_index(&cave, 24, snap.mapNum);
+    assert(pd_ui_map_area_shown() && hit(HIT_MAP_FLOOR + here));
+    shot("cave");
+    tap(HIT_MAP_FLOOR + (here ? here - 1 : 1));
+    shot("cave-floor");
+    ui.overlay = PD_OVERLAY_PLACES;
+    draw();
+    shot("places");
+}
+
 static bool top(int dir) {
     const bool moved = pd_ui_top_tab(&ui, dir);
     draw();
@@ -323,6 +564,28 @@ static void test_languages(int w, int h) {
         tap(HIT_DEX_ROW + national("GROVYLE"));
         snprintf(name, sizeof name, "lang%d-entry", lang);
         shot(name);
+        ui.dexOpen = 0;
+        ui.tab = PD_TAB_PARTY;
+        host.canSwitchParty = true;
+        draw();
+        snprintf(name, sizeof name, "lang%d-party", lang);
+        shot(name);
+        tap(HIT_SLOT + 1);
+        snprintf(name, sizeof name, "lang%d-mon", lang);
+        shot(name);
+        tap(HIT_SUMMARY_PAGE + 1);
+        snprintf(name, sizeof name, "lang%d-stats", lang);
+        shot(name);
+        ui.tab = PD_TAB_BOXES;
+        draw();
+        snprintf(name, sizeof name, "lang%d-boxes", lang);
+        shot(name);
+        ui.tab = PD_TAB_MAP;
+        host.flyReady = host.flightReady = true;
+        settings.mapOpensOn = 2;
+        draw();
+        snprintf(name, sizeof name, "lang%d-map", lang);
+        shot(name);
     }
 }
 
@@ -355,17 +618,23 @@ int main(int argc, char** argv) {
     pd_game_identify(&game);
     assert(game.cfg);
     pd_style_enable(true);
-    for (int small = 1; small >= 0; small--) {
-        pd_font_size_set(small);
-        for (int dark = 1; dark >= 0; dark--) {
-            test_bag(341, 256, dark);
-            test_bag(480, 320, dark);
-            test_dex(341, 256, dark);
-            test_dex(480, 320, dark);
+    static const int SIZES[2][2] = { { 341, 256 }, { 480, 320 } };
+    const char* only = getenv("PD_ONLY");
+    for (int i = 0; i < 2; i++) {
+        const int w = SIZES[i][0], h = SIZES[i][1];
+        if (only && atoi(only) != w) continue;
+        for (int small = 1; small >= 0; small--) {
+            pd_font_size_set(small);
+            for (int dark = 1; dark >= 0; dark--) {
+                test_bag(w, h, dark);
+                test_dex(w, h, dark);
+                test_party(w, h, dark);
+                test_boxes(w, h, dark);
+                test_map(w, h, dark);
+            }
         }
+        test_languages(w, h);
     }
-    test_languages(341, 256);
-    test_languages(480, 320);
     test_top_tabs();
     test_upstream_kept();
     puts("sakura screens ok");

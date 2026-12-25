@@ -275,7 +275,7 @@ void pd_ui_update(struct pd_ui* ui, const struct pd_snapshot* s) {
     }
     if (ui->foeSelected >= s->foeCount) ui->foeSelected = -1;
     if (ui->summarySlot >= s->partyCount) ui->summarySlot = -1;
-    if (ui->summarySlot < 0) ui->summaryMove = -1, ui->summaryCenter = 0;
+    if (ui->summarySlot < 0 && !(ui->tab == PD_TAB_BOXES && ui->boxSummary >= 0)) ui->summaryMove = -1, ui->summaryCenter = 0;
 }
 
 static const struct pd_hit* hit_at(const struct pd_ui* ui, int x, int y) {
@@ -485,6 +485,7 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
     ui_bar_height = !ui_sakura(host) ? 0 : c->h >= 300 ? 40 : c->h >= 240 ? 28 : 0;
     ui->hitCount = 0;
     ui->startId = -1;
+    ui->monPage = ui->boxGrid = ui->mapSide = false;
     ui->drawn = s;
     ui->drawnGame = g;
     ui->hostHasStates = host && host->hasStates;
@@ -615,6 +616,8 @@ static int* scroll_target(struct pd_ui* ui) {
     switch (ui->tab) {
     case PD_TAB_BAG: return &ui->bagScroll;
     case PD_TAB_DEX: return ui->dexOpen && (ui->dexSection || ui->dexSplit) ? &ui->dexPageScroll : &ui->dexScroll;
+    case PD_TAB_PARTY:
+    case PD_TAB_BOXES: return ui->monPage ? &ui->monScroll : NULL;
     case PD_TAB_GUIDE: return &ui->guideScroll;
     case PD_TAB_NUZLOCKE: return &ui->nuzScroll;
     case PD_TAB_HUNT: return &ui->huntScroll;
@@ -994,6 +997,9 @@ static void act(struct pd_ui* ui, int id) {
     } else if (id >= HIT_SUMMARY_MOVE && id < HIT_SUMMARY_MOVE + PD_NUM_MOVES) {
         ui->summaryMove = id - HIT_SUMMARY_MOVE;
         ui->summaryMoveRow = ui->summaryMove;
+    } else if (id >= HIT_SUMMARY_PAGE && id < HIT_SUMMARY_LIST) {
+        ui->pageStrip = 0;
+        ui_mon_page_open(ui, id - HIT_SUMMARY_PAGE);
     } else if (id == HIT_SUMMARY_LEARN) {
         ui->summaryMove = -1;
         ui_summary_learn(ui);
@@ -1093,6 +1099,8 @@ static void act(struct pd_ui* ui, int id) {
         }
     }
 }
+
+void ui_press(struct pd_ui* ui, int id) { act(ui, id); }
 
 bool pd_ui_settings_control(struct pd_ui* ui, int dy, bool accept) {
     // Nothing pressed: the list stays where the pointer left it (a host calls this every frame; following the cursor
@@ -1377,11 +1385,13 @@ bool pd_ui_top_tab(struct pd_ui* ui, int dir) {
     case PD_TAB_BAG:
         return ui->bagGrid && ui_bag_step(ui, dir);
     case PD_TAB_DEX: return ui->dexSplit && ui_dex_step(ui, dir);
-    case PD_TAB_PARTY: return ui_summary_step(ui, dir);
+    case PD_TAB_PARTY: return ui->monPage ? ui_mon_step(ui, dir) : ui_summary_step(ui, dir);
+    case PD_TAB_MAP: return ui->mapSide && ui_map_step(ui);
     case PD_TAB_SETTINGS: return ui_settings_step(ui, dir);
     case PD_TAB_GUIDE:
         return ui->guidePageCount > 1 && ui_guide_act(ui, HIT_GUIDE_PAGE + ring(ui->guidePage, ui->guidePageCount, dir));
     case PD_TAB_BOXES:
+        if (ui->monPage) return ui_mon_step(ui, dir);
         return ui->boxSummary < 0 && !*ui->boxMessage && ui_boxes_act(ui, dir > 0 ? HIT_BOX_NEXT : HIT_BOX_PREV, ui->drawn);
     default: return false;
     }
@@ -1454,6 +1464,10 @@ bool pd_ui_back(struct pd_ui* ui) {
         return true;
     }
     if (ui->tab == PD_TAB_BOXES && ui->boxSummary >= 0) {
+        if (ui->monPage && ui->summaryMove >= 0) {
+            ui->summaryMove = -1;
+            return true;
+        }
         ui->boxSummary = -1;
         return true;
     }
