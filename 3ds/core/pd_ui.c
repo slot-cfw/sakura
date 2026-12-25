@@ -17,7 +17,7 @@
 #include "pd_shiny_odds.h"
 #include "pd_ui_internal.h"
 
-static void cycle_button(struct pd_settings* s, int row);
+static void cycle_button(struct pd_ui* ui, int row);
 
 #define CHIP_H TAB_BAR_H
 #define FF_W 28
@@ -1038,7 +1038,7 @@ static void act(struct pd_ui* ui, int id) {
         ui->settings->quickGrid = !ui->settings->quickGrid;
         ui->action = PD_ACTION_SETTINGS_CHANGED;
     } else if (id >= HIT_SETTING + SETTING_QUICK_BTN && id <= HIT_SETTING + SETTING_HUD_BTN) {
-        cycle_button(ui->settings, id - HIT_SETTING);
+        cycle_button(ui, id - HIT_SETTING);
         ui->action = PD_ACTION_SETTINGS_CHANGED;
     } else if (id == HIT_SETTING + SETTING_STATUS_BAR) {
         ui->settings->statusBar = !ui->settings->statusBar;
@@ -1110,19 +1110,23 @@ bool pd_ui_settings_control(struct pd_ui* ui, int dy, bool accept) {
 
 /* A BUTTON row: the next button (X, Y, L2, R2, L3; the HUD's also NONE). A button another action already uses goes to
  * this one's old button, so no two actions ever share one; the HUD's NONE can't be handed to the other two. */
-static void cycle_button(struct pd_settings* s, int row) {
+static void cycle_button(struct pd_ui* ui, int row) {
+    struct pd_settings* s = ui->settings;
     int* mine = row == SETTING_QUICK_BTN ? &s->quickBtn : row == SETTING_COMPANION_BTN ? &s->companionBtn : &s->hudBtn;
     int* all[3] = {&s->quickBtn, &s->companionBtn, &s->hudBtn};
     int old = *mine;
     for (int step = 1; step <= PD_BUTTONS; step++) {
         int next = (old + step) % PD_BUTTONS;
         if (next == PD_BTN_NONE && mine != &s->hudBtn) continue;
+        if (ui->menuButtonKept && mine != &s->companionBtn && next == s->companionBtn) continue;
+        if (ui->fewButtons && (next == PD_BTN_L2 || next == PD_BTN_R2 || (next == PD_BTN_L3 && mine != &s->quickBtn))) continue;
         int* other = NULL;
         for (int i = 0; i < 3; i++)
             if (all[i] != mine && *all[i] == next && next != PD_BTN_NONE) other = all[i];
         if (other && old == PD_BTN_NONE) continue;   // nothing to hand over
         if (other) *other = old;
         *mine = next;
+        if (ui->fewButtons) pd_settings_fit_buttons(s);
         return;
     }
 }

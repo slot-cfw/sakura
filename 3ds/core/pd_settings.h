@@ -12,6 +12,7 @@ void pd_settings_defaults(struct pd_settings* s);
 // Missing file = defaults (and false).
 bool pd_settings_load(struct pd_settings* s, const char* path);
 bool pd_settings_save(const struct pd_settings* s, const char* path);
+bool pd_settings_fit_buttons(struct pd_settings* s);
 
 // Per-game settings (the app's SETTINGS FOR, PerGameSettings): a game's own file ([gamePath], key=value lines like
 // settings.ini) holds only the keys it has its own value of, every one of them a per-game key.

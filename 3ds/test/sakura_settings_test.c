@@ -139,6 +139,15 @@ static void test_every_page(int w, int h) {
     }
 }
 
+static bool offered(int page, int id) {
+    ui.settingsPage = page + 1;
+    ui.settingsScroll = 0;
+    draw();
+    for (int i = 0; i < ui.settingsNavCount; i++)
+        if (ui.settingsNav[i].id == HIT_SETTING + id) return true;
+    return false;
+}
+
 static void test_moved_rows(void) {
     start(341, 256);
     tap(HIT_SETTINGS_GROUP + 4);
@@ -147,7 +156,8 @@ static void test_moved_rows(void) {
     pd_ui_back(&ui);
     draw();
     tap(HIT_SETTINGS_GROUP + 6);
-    assert(hit(HIT_SETTING + SETTING_TAB_BAR) && hit(HIT_SETTING + SETTING_COMPANION_BTN));
+    assert(hit(HIT_SETTING + SETTING_TAB_BAR) && !offered(6, SETTING_COMPANION_BTN));
+    assert(offered(7, SETTING_COMPANION_BTN) && offered(7, SETTING_QUICK_BTN));
 }
 
 static void test_drag(void) {
@@ -230,15 +240,6 @@ static void test_text(void) {
     assert(pd_text_sized(&canvas, 0, 0, "APP", 0, PD_NO_SHADOW, 11, 8) == pd_text_sized_width("APP", 11, 8));
 }
 
-static bool offered(int page, int id) {
-    ui.settingsPage = page + 1;
-    ui.settingsScroll = 0;
-    draw();
-    for (int i = 0; i < ui.settingsNavCount; i++)
-        if (ui.settingsNav[i].id == HIT_SETTING + id) return true;
-    return false;
-}
-
 static int nav_top(int id) {
     for (int i = 0; i < ui.settingsNavCount; i++)
         if (ui.settingsNav[i].id == HIT_SETTING + id) return ui.settingsNav[i].top;
@@ -277,6 +278,48 @@ static void test_fixed_rows_hidden(void) {
     assert(nav_top(SETTING_IN_GAME) < below);
 }
 
+static void test_buttons(int w, int h) {
+    const int menu = HIT_SETTING + SETTING_COMPANION_BTN, quick = HIT_SETTING + SETTING_QUICK_BTN;
+    start(w, h);
+    settings.quickBtn = PD_BTN_R2;
+    assert(offered(7, SETTING_COMPANION_BTN));
+    shot("controls");
+    for (int i = 0; i < 20; i++) {
+        tap(quick);
+        assert(settings.companionBtn == PD_BTN_X && settings.quickBtn != PD_BTN_X);
+    }
+    bool seen[PD_BUTTONS] = { false };
+    for (int i = 0; i < 5; i++) {
+        tap(menu);
+        seen[settings.companionBtn] = true;
+        assert(settings.companionBtn != settings.quickBtn);
+    }
+    assert(seen[PD_BTN_X] && seen[PD_BTN_Y] && seen[PD_BTN_L2] && seen[PD_BTN_R2] && seen[PD_BTN_L3]);
+
+    host.fewButtons = true;
+    settings.companionBtn = PD_BTN_Y;
+    settings.quickBtn = PD_BTN_L3;
+    settings.hudBtn = PD_BTN_NONE;
+    draw();
+    tap(menu);
+    assert(settings.companionBtn == PD_BTN_X && settings.quickBtn == PD_BTN_L3);
+    static const int ROWS[] = { SETTING_QUICK_BTN, SETTING_HUD_BTN, SETTING_COMPANION_BTN };
+    for (int i = 0; i < 60; i++) {
+        const int was = settings.companionBtn, row = ROWS[(i * 7 + i / 4) % 3];
+        tap(HIT_SETTING + row);
+        assert(settings.companionBtn == PD_BTN_X || settings.companionBtn == PD_BTN_Y);
+        assert((settings.companionBtn != was) == (row == SETTING_COMPANION_BTN));
+        assert(settings.quickBtn != settings.companionBtn && settings.hudBtn != settings.companionBtn);
+        assert(settings.quickBtn != settings.hudBtn);
+        assert(settings.quickBtn != PD_BTN_L2 && settings.quickBtn != PD_BTN_R2);
+    }
+    settings.companionBtn = PD_BTN_L2;
+    settings.quickBtn = PD_BTN_X;
+    settings.hudBtn = PD_BTN_R2;
+    assert(pd_settings_fit_buttons(&settings) && !pd_settings_fit_buttons(&settings));
+    assert(settings.companionBtn == PD_BTN_X && settings.quickBtn == PD_BTN_L3 && settings.hudBtn == PD_BTN_NONE);
+}
+
 static void test_bar_cursor(void) {
     start(480, 320);
     ui.settingsPage = 0;
@@ -309,6 +352,8 @@ int main(void) {
         test_drag();
         test_odd_and_emptied();
         test_fixed_rows_hidden();
+        test_buttons(341, 256);
+        test_buttons(480, 320);
         test_bar_cursor();
         test_overlays(341, 256);
         test_overlays(480, 320);

@@ -18,7 +18,7 @@ static int sk_group_of(int row, int group) {
     case SETTING_STATUS_BAR:
     case SETTING_PERF:
     case SETTING_SPEED_CHIP: return SK_OVERLAYS;
-    case SETTING_COMPANION_BTN: return SK_COMPANION;
+    case SETTING_COMPANION_BTN: return SK_CONTROLS;
     default: return group;
     }
 }
@@ -55,7 +55,7 @@ static void sk_row(struct pd_ui* ui, struct pd_canvas* c, int row, const char* l
     const uint32_t inkShadow = row < 0 ? PD_MUTED_SHADOW : on && key ? key->shadow : PD_LABEL_SHADOW;
     const uint32_t valueInk = row < 0 || (on && key) ? ink : PD_VALUE;
     const uint32_t valueShadow = row < 0 || (on && key) ? inkShadow : PD_VALUE_SHADOW;
-    label = pd_tr(label);
+    label = pd_tr(row == SETTING_COMPANION_BTN ? "MENU BUTTON" : label);
     value = value ? pd_tr(value) : "";
     const int x = sk.x + 8, room = sk.w - 16, gap = *value ? 8 : 0;
     int num = sk.num;
@@ -153,6 +153,8 @@ static void sk_page(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game*
 
 static bool sk_settings(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_host_info* host) {
     sk.on = ui_sakura(host) && !ui->optionSource;
+    ui->menuButtonKept = sk.on;
+    ui->fewButtons = sk.on && host->fewButtons;
     if (!sk.on) return false;
     ui->viewExpand = host->hasExpand && host->expandGame;
     ui->zoomCount = host->zoomCount;

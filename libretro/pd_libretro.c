@@ -7297,7 +7297,12 @@ RETRO_API void retro_run(void) {
   maskGame = paused || companion;
   if (realEnv) {
     bool menuOpen = companion || quickOpen || hudFocus;
-    realEnv(PD_ENV_SET_MENU_OPEN, &menuOpen);
+    host.fewButtons = realEnv(PD_ENV_SET_MENU_OPEN, &menuOpen);
+    if (host.fewButtons && pd_settings_fit_buttons(&settings)) {
+      quickBtn = key_of(settings.quickBtn);
+      companionBtn = key_of(settings.companionBtn);
+      hudBtn = key_of(settings.hudBtn);
+    }
   }
   // The button that closed the companion / quick menu / HUD cursor (A on a pick, B backing out) is still held: it stays
   // out of the game until let go, as the app's menuHeld (GitHub #1100: on a Steam Deck it answered the game's prompt).

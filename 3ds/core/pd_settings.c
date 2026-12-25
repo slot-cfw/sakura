@@ -580,3 +580,11 @@ bool pd_settings_reset_game(const char* gamePath) {
     remove(gamePath);
     return !thisGame || pd_settings_set_game_this(gamePath, true);
 }
+
+bool pd_settings_fit_buttons(struct pd_settings* s) {
+    const int quick = s->quickBtn, companion = s->companionBtn, hud = s->hudBtn;
+    if (s->companionBtn != PD_BTN_X && s->companionBtn != PD_BTN_Y) s->companionBtn = PD_BTN_X;
+    if (s->hudBtn == s->companionBtn || (s->hudBtn != PD_BTN_X && s->hudBtn != PD_BTN_Y)) s->hudBtn = PD_BTN_NONE;
+    if (s->quickBtn == s->companionBtn || (s->quickBtn != PD_BTN_X && s->quickBtn != PD_BTN_Y)) s->quickBtn = PD_BTN_L3;
+    return quick != s->quickBtn || companion != s->companionBtn || hud != s->hudBtn;
+}

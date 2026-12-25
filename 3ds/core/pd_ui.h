@@ -351,6 +351,7 @@ struct pd_host_info {
     bool hasDisplayFilter; // host implements OFF / LCD
     bool hasQuickMenu;   // host implements the selectable RING / GRID quick menu
     bool hasButtonRows;  // Optional: QUICK MENU / COMPANION / HUD CURSOR button rows (the host reads settings.*Btn)
+    bool fewButtons;
     bool hasFfChip;      // Optional: a fast-forward chip on the tab bar (the Linux host's; the 3DS has its own hotkeys)
     bool frontendOwnsPlayback; // Optional: the frontend runs fast-forward, save states and leaving the game: no such rows
     bool hasPerf;        // Optional: the host can show FPS / CPU (its SETTINGS row)
@@ -771,6 +772,7 @@ struct pd_ui {
     int pickerScroll;  // WHICH GAME IS THIS?'s list, in canvas pixels
     bool pickerShown;  // the picker was the tab area's page in the last draw (a drag scrolls it)
     int pickerCount;   // ... with this many games
+    bool menuButtonKept, fewButtons;
     bool viewExpand; // VIEW's pick-list offers EXPAND (this game can)
     // ZOOM's steps for this game (hosts with zoomCount > 1), copied from the host for the pick-list.
     int zoomCount;
