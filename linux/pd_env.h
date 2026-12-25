@@ -430,5 +430,7 @@ struct pd_second_frame {
 };
 
 #define PD_ENV_SET_MENU_OPEN 0x20F00
+#define PD_ENV_GET_MENU_PRESS 0x20F01
+enum pd_menu_press { PD_MENU_PRESS_COMPANION = 1, PD_MENU_PRESS_QUICK = 2, PD_MENU_PRESS_HUD = 4 };
 
 #endif

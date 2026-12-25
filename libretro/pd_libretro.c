@@ -787,6 +787,7 @@ static void present(void) {
 static unsigned held, prevHeld, pressedKeys;
 static int heldFrames[NKEYS];
 static int quickBtn = L3, companionBtn = X, hudBtn = -1; // key indices, -1 none (from settings: key_of)
+static unsigned menuPresses;
 static unsigned gameKeys; // keys the layer presses for the game (BIKE's SELECT)
 static int gameKeyFrames;
 static int hudOx, hudOy, hudTW, hudTH, hudScale = 1, hudPct = 100; // where draw_hud last put the HUD (hud_hit_at)
@@ -834,7 +835,7 @@ static bool down(int k) { return k >= 0 && (pressedKeys >> k & 1) != 0; }
 // L3 is the app's default. Y stays a quick-menu key on a keyboard, where F is Y and there is no L3.
 // Y stands in for L3 (devices without stick clicks) only while no other action has Y: else one press did both.
 static bool quick_key(void) {
-  return down(quickBtn) || (quickBtn == L3 && companionBtn != Y && hudBtn != Y && down(Y));
+  return (menuPresses & PD_MENU_PRESS_QUICK) || down(quickBtn) || (quickBtn == L3 && companionBtn != Y && hudBtn != Y && down(Y));
 }
 
 static struct pd_settings settings;
@@ -6539,6 +6540,13 @@ RETRO_API void retro_run(void) {
   quickBtn = key_of(settings.quickBtn);
   companionBtn = key_of(settings.companionBtn);
   hudBtn = key_of(settings.hudBtn);
+  menuPresses = 0;
+  const bool frontButtons = realEnv && realEnv(PD_ENV_GET_MENU_PRESS, &menuPresses);
+  if (frontButtons)
+    quickBtn = companionBtn = hudBtn = -1;
+  else
+    menuPresses = 0;
+  host.hasButtonRows = !frontButtons;
   // The frontend's poll, every frame: mGBA's run polls only when the game runs, and the layer pauses it (companion,
   // quick menu, HUD cursor), where a frontend that refreshes the pad in its poll left every button frozen.
   PD_BE_INPUT_POLL();
@@ -6558,7 +6566,7 @@ RETRO_API void retro_run(void) {
   }
   const bool airborne = freeFlight && pk_flight_state() != PK_FLIGHT_IDLE;
   if (inputRunning || airborne)
-    pressedKeys = 0;
+    pressedKeys = menuPresses = 0;
   touch_poll();
   if (inputRunning || airborne)
     touchDown = touchWas = false;
@@ -6623,8 +6631,9 @@ RETRO_API void retro_run(void) {
     }
   }
   bool wasCompanion = companion;
-  if (down(companionBtn) && !hudFocus && !(companion && ui_sakura(&host) && (companionBtn == L2 || companionBtn == R2))) {
+  if (((menuPresses & PD_MENU_PRESS_COMPANION) || down(companionBtn)) && !hudFocus && !(companion && ui_sakura(&host) && (companionBtn == L2 || companionBtn == R2))) {
     companion = !companion;
+    menuPresses = 0;
     quickOpen = flyList = repelList = false;
     flyAsk = 0;
     // The frame the companion closes, none of the keys held for it reach the game: a frontend may report the close
@@ -6645,7 +6654,7 @@ RETRO_API void retro_run(void) {
     hudFocus = false;
     hudState.focus = -1;
   }
-  if (hudBtn >= 0 && down(hudBtn) && !companion) {
+  if (((menuPresses & PD_MENU_PRESS_HUD) || down(hudBtn)) && !companion) {
     if (hudFocus || !hudShown || !hudHits.n) {
       if (!hudFocus)
         notice("No HUD on screen");
@@ -7298,7 +7307,7 @@ RETRO_API void retro_run(void) {
   if (realEnv) {
     bool menuOpen = companion || quickOpen || hudFocus;
     host.fewButtons = realEnv(PD_ENV_SET_MENU_OPEN, &menuOpen);
-    if (host.fewButtons && pd_settings_fit_buttons(&settings)) {
+    if (host.fewButtons && !frontButtons && pd_settings_fit_buttons(&settings)) {
       quickBtn = key_of(settings.quickBtn);
       companionBtn = key_of(settings.companionBtn);
       hudBtn = key_of(settings.hudBtn);

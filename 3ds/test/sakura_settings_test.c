@@ -296,6 +296,12 @@ static void test_buttons(int w, int h) {
     }
     assert(seen[PD_BTN_X] && seen[PD_BTN_Y] && seen[PD_BTN_L2] && seen[PD_BTN_R2] && seen[PD_BTN_L3]);
 
+    host.hasButtonRows = false;
+    assert(!offered(7, SETTING_COMPANION_BTN) && !offered(7, SETTING_QUICK_BTN) && !offered(7, SETTING_HUD_BTN));
+    assert(offered(7, SETTING_QUICK_MENU));
+    host.hasButtonRows = true;
+    assert(offered(7, SETTING_COMPANION_BTN));
+
     host.fewButtons = true;
     settings.companionBtn = PD_BTN_Y;
     settings.quickBtn = PD_BTN_L3;
