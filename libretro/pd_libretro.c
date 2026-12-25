@@ -3486,6 +3486,8 @@ static void canvas_update(bool notify) {
  * own ASPECT setting be. A change resizes the canvas at once and tells the frontend (it presents the new geometry). */
 static void apply_aspect_option(void) {
   const char *a = pd_option("pokedaisy_aspect");
+  host.zoomHeld = a && !strcmp(a, "zoom");
+  host.aspectHeld = host.zoomHeld || (a && (!strcmp(a, "expand") || !strcmp(a, "original")));
   if (!a || !strcmp(a, "auto"))
     return;
   int aspect = settings.aspect, zoom = settings.zoom;

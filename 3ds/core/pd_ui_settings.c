@@ -373,11 +373,7 @@ static void theme_rows(struct pd_ui* ui, struct pd_canvas* c, int x, int* y, int
 }
 
 static void muted_row(struct pd_canvas* c, int x, int* y, int w, const char* label, const char* value) {
-    if (sk.on) {
-        sk_row(mutedUi, c, -1, label, value);
-        return;
-    }
-    if (filtering) return;
+    if (sk.on || filtering) return;
     if (mutedUi && !page_shows(mutedUi, c, x, y, w, label, value, false)) return;
     flush_group(c, x, y);
     ui_list_row_back(c, x, *y, w, rowParity++, false);
@@ -609,9 +605,9 @@ static void compact_rows(struct pd_ui* ui, struct pd_canvas* c, int ix, int* yp,
             // (the app's SETTINGS > SCREEN > ZOOM), and only then is there anything for AUTO ZOOM IN to do.
             const bool zoomRow = host->zoomCount > 1 && host->zoomLabels;
             const bool expanded = st->aspect != PD_ASPECT_ORIGINAL;
-            setting(ui, c, ix, yp, iw, SETTING_ASPECT, "ASPECT",
+            if (!host->aspectHeld) setting(ui, c, ix, yp, iw, SETTING_ASPECT, "ASPECT",
                     zoomRow ? (expanded ? "EXPAND" : "ORIGINAL") : pd_aspect_name(st->aspect));
-            if (zoomRow && expanded) {
+            if (zoomRow && expanded && !host->zoomHeld) {
                 int z = st->zoom < 0 ? 0 : st->zoom >= host->zoomCount ? host->zoomCount - 1 : st->zoom;
                 setting(ui, c, ix, yp, iw, SETTING_ZOOM, "ZOOM", host->zoomLabels[z]);
             }

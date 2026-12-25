@@ -230,6 +230,53 @@ static void test_text(void) {
     assert(pd_text_sized(&canvas, 0, 0, "APP", 0, PD_NO_SHADOW, 11, 8) == pd_text_sized_width("APP", 11, 8));
 }
 
+static bool offered(int page, int id) {
+    ui.settingsPage = page + 1;
+    ui.settingsScroll = 0;
+    draw();
+    for (int i = 0; i < ui.settingsNavCount; i++)
+        if (ui.settingsNav[i].id == HIT_SETTING + id) return true;
+    return false;
+}
+
+static int nav_top(int id) {
+    for (int i = 0; i < ui.settingsNavCount; i++)
+        if (ui.settingsNav[i].id == HIT_SETTING + id) return ui.settingsNav[i].top;
+    return -1;
+}
+
+static void test_fixed_rows_hidden(void) {
+    start(480, 320);
+    assert(offered(3, SETTING_ASPECT) && offered(3, SETTING_ZOOM));
+    host.aspectHeld = true;
+    assert(!offered(3, SETTING_ASPECT) && offered(3, SETTING_ZOOM));
+    shot("aspect-held");
+    host.zoomHeld = true;
+    assert(!offered(3, SETTING_ASPECT) && !offered(3, SETTING_ZOOM));
+    host.aspectHeld = host.zoomHeld = false;
+    assert(offered(3, SETTING_ASPECT) && offered(3, SETTING_ZOOM));
+
+    start(480, 320);
+    host.followerReady = false;
+    assert(!offered(0, SETTING_FOLLOWER));
+    host.followerReady = true;
+    assert(offered(0, SETTING_FOLLOWER));
+    host.followerReady = host.expandGame = host.flightSupported = host.dayNightSupported = false;
+    host.playerLooks = 0;
+    ui.settingsPage = 0;
+    draw();
+    assert(!hit(HIT_SETTINGS_GROUP + 0));
+    assert(!offered(3, SETTING_ASPECT));
+
+    start(480, 320);
+    settings.myThemeInGame = true;
+    assert(offered(5, SETTING_THEME) && offered(5, SETTING_IN_GAME));
+    const int below = nav_top(SETTING_IN_GAME);
+    settings.myThemeInGame = false;
+    assert(!offered(5, SETTING_THEME) && offered(5, SETTING_IN_GAME));
+    assert(nav_top(SETTING_IN_GAME) < below);
+}
+
 int main(void) {
     pd_style_enable(true);
     for (int small = 0; small < 2; small++) {
@@ -243,6 +290,7 @@ int main(void) {
         test_moved_rows();
         test_drag();
         test_odd_and_emptied();
+        test_fixed_rows_hidden();
         test_overlays(341, 256);
         test_overlays(480, 320);
         test_languages();

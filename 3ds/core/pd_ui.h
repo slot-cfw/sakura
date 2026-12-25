@@ -342,6 +342,7 @@ struct pd_host_info {
     bool hideScreenMode; // Optional: host owns display scaling. Zero keeps the 3DS row.
     bool hasExpand;      // Optional: the host can EXPAND (ASPECT / AUTO ZOOM IN rows) ...
     bool expandGame;     // ... and does for this game (else ASPECT reads N/A)
+    bool aspectHeld, zoomHeld;
     bool hasZoomScenes;  // Optional: AUTO ZOOM IN's per-screen rows (MENUS / BATTLES / OTHER SCREENS)
     // Optional: ZOOM's steps for this game and screen (1 = only 1x, so no ZOOM row); zoomLabels[0] is "1x".
     int zoomCount;
