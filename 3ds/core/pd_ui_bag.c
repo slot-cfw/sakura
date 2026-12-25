@@ -11,6 +11,7 @@
 #include "pd_tr.h"
 #include "pd_icon.h"
 #include "pd_tables.h"
+#include "pd_sakura.h"
 #include "pd_ui_internal.h"
 
 #define TAB_H 22
@@ -318,8 +319,10 @@ int pd_ui_bag_tab_step(const int* keys, int count, int key, int dy) {
 void pd_ui_bag_cycle_sort(struct pd_ui* ui) {
     ui->bagSort = (ui->bagSort + 1) % 3;
     ui->bagSelected = -1;
-    ui->bagScroll = 0;
+    ui->bagScroll = ui->bagCursor = 0;
 }
+
+#include "pd_sakura_bag.inc"
 
 bool ui_bag_act(struct pd_ui* ui, int id, const struct pd_snapshot* s) {
     if (id == HIT_BAG_SORT) {
@@ -366,6 +369,7 @@ bool ui_bag_act(struct pd_ui* ui, int id, const struct pd_snapshot* s) {
 
 void ui_bag_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s,
                 const struct pd_host_info* host) {
+    ui->bagGrid = false;
     if (ui->itemPicking) {
         item_picker(ui, c, g, s);
         return;
@@ -384,6 +388,10 @@ void ui_bag_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, 
     if (ui->bagSort == 1) qsort(v.rows, (size_t) v.count, sizeof(v.rows[0]), by_name);
     else if (ui->bagSort == 2) qsort(v.rows, (size_t) v.count, sizeof(v.rows[0]), by_count);
     if (ui->bagSelected >= v.count) ui->bagSelected = -1;
+    if ((ui->bagGrid = sk_bag_shown(ui, c, host))) {
+        sk_bag(ui, c, g, &v);
+        return;
+    }
     int tabW = c->w * 27 / 100, panelX = MARGIN + tabW - (ui->shoulderTabs ? 0 : 3);
     bool details = ui->bagSelected >= 0 && (!ui->bagSource || ui->bagDetails);
     int bottom = details ? c->h - MARGIN - DESC_H - 4 : c->h - MARGIN;

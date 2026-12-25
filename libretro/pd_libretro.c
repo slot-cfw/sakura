@@ -6969,6 +6969,9 @@ RETRO_API void retro_run(void) {
       if (slot >= 0 && ui.summarySlot < 0) focusId = HIT_SLOT + slot;
     } else if (shoulder) {
       pd_ui_next_tab(&ui, down(R) ? 1 : -1);
+    } else if (page_cursor(&ui)) {
+      if (!page_control(&ui, down(RIGHT) - down(LEFT), down(DOWN) - down(UP), down(A), down(SELECT)))
+        bar_enter(&ui);
     } else {
       if (ui.tab == PD_TAB_DEX && !ui.dexOpen && ui.overlay == PD_OVERLAY_NONE && down(SELECT)) {
         ui_dex_next_filter(&ui);

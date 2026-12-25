@@ -648,3 +648,11 @@ test-configs-gen: $(BUILD)/pd_configs_gen_test
 .PHONY: test-host-display
 test-host-display: $(BUILD)/pd_host_display_test
 	$(BUILD)/pd_host_display_test
+
+$(BUILD)/pd_sakura_screens_test: $(CORE_SRC) $(wildcard core/*.h core/*.inc) test/sakura_screens_test.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/sakura_screens_test.c -lm
+
+.PHONY: test-sakura-screens
+test-sakura-screens: $(BUILD)/pd_sakura_screens_test
+	$(BUILD)/pd_sakura_screens_test $(EMERALD)

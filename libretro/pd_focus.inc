@@ -44,7 +44,16 @@ static bool settings_at_end(const struct pd_ui *u) {
 static bool bag_browsing(const struct pd_ui *u) {
   return u->tab == PD_TAB_BAG && u->overlay == PD_OVERLAY_NONE && !u->itemPicking && u->bagSelected < 0;
 }
+static bool page_cursor(const struct pd_ui *u) {
+  return u->overlay == PD_OVERLAY_NONE && !u->itemPicking &&
+         ((u->tab == PD_TAB_BAG && u->bagGrid) || (u->tab == PD_TAB_DEX && u->dexSplit));
+}
+static bool page_control(struct pd_ui *u, int dx, int dy, bool accept, bool select) {
+  return u->tab == PD_TAB_BAG ? pd_ui_bag_grid_control(u, dx, dy, accept, select)
+                              : pd_ui_dex_split_control(u, dx, dy, accept, select);
+}
 static bool focusable(const struct pd_ui *u, int id) {
+  if (page_cursor(u)) return false;
   if (bag_browsing(u)) return id >= HIT_BAG_ROW && id < HIT_BAG_ROW_END;
   return !(id >= HIT_TAB && id < HIT_TAB + PD_TAB_COUNT) && !(id >= HIT_BAG_TAB && id < HIT_BAG_LIST) && id != HIT_MORE && id != HIT_FF && id != HIT_SCRIM &&
          id != HIT_SHOULDER_L && id != HIT_SHOULDER_R && id != HIT_SCROLL_BAR &&

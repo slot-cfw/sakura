@@ -10,6 +10,7 @@
 #include "pd_gb.h"
 #include "pd_icon.h"
 #include "pd_tables.h"
+#include "pd_sakura.h"
 #include "pd_ui_internal.h"
 
 #define TITLE_H 24
@@ -610,6 +611,8 @@ static void shut_entry(struct pd_ui* ui, struct pd_canvas* c, const struct pd_ga
     ui->startId = HIT_SPOIL_REVEAL;
 }
 
+#include "pd_sakura_dex.inc"
+
 static void entry_view(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s) {
     static struct pd_dex_entry e;
     static uint32_t sprite[PD_SPRITE * PD_SPRITE];
@@ -646,7 +649,8 @@ static void entry_view(struct pd_ui* ui, struct pd_canvas* c, const struct pd_ga
     bool national = lastNational;
     ui->dexRevealMove = 0;
     if (ui->handheldDex && pd_spoil_hides_national(g, s, ui->dexOpen)) {
-        shut_entry(ui, c, g, national, ui->dexOpen);
+        if (ui->dexSplit) sk_dex_shut(ui, c, g);
+        else shut_entry(ui, c, g, national, ui->dexOpen);
         return;
     }
     char buf[64], buf2[40];
@@ -682,6 +686,10 @@ static void entry_view(struct pd_ui* ui, struct pd_canvas* c, const struct pd_ga
             .number = shown_number(g, national, e.national), .row = row, .count = lastCount,
             .caught = pd_dex_caught(s, e.national), .pages = ui->dexPages, .page = ui->dexPage,
         };
+        if (ui->dexSplit) {
+            sk_dex_entry(ui, c, g, s, &(struct sk_dex_view){&view, &e, &moves, &links, spots, entryOk});
+            return;
+        }
         const struct pd_dex_pane pane = pd_ui_dex_card(ui, c, &view);
         if (ui->dexPage == PD_DEX_MOVES && ui->dexDetailRow > 0 && ui->dexDetailRow < pd_ui_dex_machine_row(ui->dexLevelCount)) {
             const struct pd_level_move m = moves.levels[ui->dexDetailRow - 1];
@@ -784,6 +792,7 @@ void ui_dex_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, 
         ui_notice(c, "NO POKéDEX YET", "The POKéDEX shows once the game", "has loaded a save.");
         return;
     }
+    sk_dex_begin(ui, c, g);
     lastNational = national_view(ui, s);
     lastCount = dex_list(g, lastNational, lastList);
     dexGame = g;
@@ -797,8 +806,8 @@ void ui_dex_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, 
             const int id=lastList[i],filter=filter_of(g,s,id);
             counts[filter]++;
             // Opened from the list (Linux's handheld page), an unseen entry has nothing to show; the 3DS's page does.
-            const bool status = ui->dexFilter==DEX_ALL || filter==ui->dexFilter;
-            if (!status || (ui->handheldDex && ui->dexOpen && filter==DEX_UNSEEN)) continue;
+            const bool status = ui->dexFilter==DEX_ALL || filter==ui->dexFilter || (ui->dexSplit && sk_dex_match(ui->dexFilter, filter));
+            if (!status || (ui->handheldDex && !ui->dexSplit && ui->dexOpen && filter==DEX_UNSEEN)) continue;
             // TYPE: known once seen, as in the games' own dex search; NAME: the species name's first letter.
             const int species = pd_dex_species(g, id);
             if (ui->dexType) {
@@ -813,6 +822,8 @@ void ui_dex_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, 
     }
     if (ui->dexOpen) {
         entry_view(ui, c, g, s);
+    } else if (ui->dexSplit) {
+        sk_dex_list(ui, c, g, s, counts);
     } else {
         list_view(ui,c,g,s,counts);
     }
@@ -914,6 +925,10 @@ bool ui_dex_act(struct pd_ui* ui, int id) {
         return false;
     }
     if (ui->tab != PD_TAB_DEX || ui->overlay != PD_OVERLAY_NONE) return false;
+    if (ui->dexSplit && ui->dexOpen && id >= HIT_DEX_DETAIL && id < HIT_DEX_DETAIL + 1000) {
+        sk_dex_detail(ui, id - HIT_DEX_DETAIL, false);
+        return true;
+    }
     if (id == HIT_DEX_TYPE || id == HIT_DEX_NAME) {
         ui->dexPickKind = id == HIT_DEX_TYPE ? 1 : 2;
         ui->overlay = PD_OVERLAY_DEX_PICK;

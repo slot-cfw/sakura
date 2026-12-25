@@ -7,6 +7,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "pd_sakura.h"
 #include "pd_ui_internal.h"
 #include "pd_tr.h"
 #include "pd_shiny_odds.h"

@@ -31,16 +31,6 @@ static const char* sk_name(int group) {
     return pd_tr(SK_NAMES[group]);
 }
 
-static void sk_text(struct pd_canvas* c, int x, int y, int h, int room, const char* text, uint32_t color, uint32_t shadow,
-                    int num) {
-    if (pd_text_sized_width(text, num, 8) > room) num = 8;
-    if (pd_text_sized_width(text, num, 8) > room) {
-        pd_text_fit(c, x, pd_text_y(y, h), room, text, color, shadow);
-        return;
-    }
-    pd_text_sized(c, x, y + (h - 18 * num / 8) / 2, text, color, shadow, num, 8);
-}
-
 static void sk_row(struct pd_ui* ui, struct pd_canvas* c, int row, const char* label, const char* value) {
     if (pendingGroup) {
         for (int i = 0; i < SK_COUNT; i++)

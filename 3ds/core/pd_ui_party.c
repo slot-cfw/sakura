@@ -1932,6 +1932,7 @@ void ui_party_grid(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* 
                 break;
             }
     if (selected < 0) selected = 0;
+    if (ui->barFocus) selected = -1;
     for (int i = 0; i < PD_PARTY_SIZE; i++) {
         if (ui->focusId == HIT_SLOT + i || ui->pressedId == HIT_SLOT + i) selected = i;
     }

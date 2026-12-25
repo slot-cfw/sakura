@@ -472,7 +472,7 @@ void pd_ui_warm(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g) 
 
 void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
                 const struct pd_snapshot* s, const struct pd_host_info* host) {
-    const bool dexFont = ui->handheldDex && ui->tab == PD_TAB_DEX;
+    const bool dexFont = ui->handheldDex && ui->tab == PD_TAB_DEX && !(ui_sakura(host) && c->h >= 240);
     ui->pickerShown = false; // set again by WHICH GAME IS THIS? if it's the tab area's page this time
     const struct pd_glyph* glyphs;
     int glyphCount;
@@ -613,7 +613,7 @@ static int* scroll_target(struct pd_ui* ui) {
     if (ui->overlay == PD_OVERLAY_PICK_GAME || (ui->overlay == PD_OVERLAY_NONE && ui->pickerShown)) return &ui->pickerScroll;
     switch (ui->tab) {
     case PD_TAB_BAG: return &ui->bagScroll;
-    case PD_TAB_DEX: return ui->dexOpen && ui->dexSection ? &ui->dexPageScroll : &ui->dexScroll;
+    case PD_TAB_DEX: return ui->dexOpen && (ui->dexSection || ui->dexSplit) ? &ui->dexPageScroll : &ui->dexScroll;
     case PD_TAB_GUIDE: return &ui->guideScroll;
     case PD_TAB_NUZLOCKE: return &ui->nuzScroll;
     case PD_TAB_HUNT: return &ui->huntScroll;

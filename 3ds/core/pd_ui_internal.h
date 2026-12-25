@@ -95,6 +95,7 @@ enum {
     HIT_DEX_LIST = 1400,
     HIT_DEX_ROW = 30000,   // + national number (up to 2048)
     HIT_DEX_READ_ONLY = 33000, // + national number, focusable for scrolling
+    HIT_DEX_DETAIL = 36000,
     HIT_NUZ_ROW = 40000,   // + a NUZLOCKE row
     HIT_NUZ_LIST = 40990,  // its list (a drag scrolls it)
     HIT_NUZ_PICK = 40991,  // + 0..2: CAUGHT / MISSED / NOT USED
