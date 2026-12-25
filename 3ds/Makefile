@@ -616,6 +616,14 @@ test-vault: $(BUILD)/pd_vault_test
 test-vault-page: $(BUILD)/pd_vault_page_test
 	$(BUILD)/pd_vault_page_test - $(VAULT_SAVES)
 
+$(BUILD)/pd_sakura_settings_test: $(CORE_SRC) $(wildcard core/*.h core/*.inc) test/sakura_settings_test.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/sakura_settings_test.c -lm
+
+.PHONY: test-sakura-settings
+test-sakura-settings: $(BUILD)/pd_sakura_settings_test
+	$(BUILD)/pd_sakura_settings_test
+
 $(BUILD)/pd_host_display_test: $(CORE_SRC) $(wildcard core/*.h) test/host_display_test.c
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/host_display_test.c -lm

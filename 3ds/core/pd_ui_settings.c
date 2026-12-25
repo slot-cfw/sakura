@@ -119,9 +119,10 @@ static void settings_nav_row(struct pd_ui* ui, int id, int y) {
     if (ui->settingsNavId < 0) ui->settingsNavId = id;
 }
 
+static int sk_follow_height(void);
 int ui_settings_follow(int scroll, int y, int height) {
     // At the first setting keep the game's context (place, money and host) visible.
-    return y <= 0 ? 0 : ui_scroll_to(scroll, y, ROW_H, height);
+    return y <= 0 ? 0 : ui_scroll_to(scroll, y, sk_follow_height(), height);
 }
 
 
@@ -217,6 +218,8 @@ static const char* shiny_odds_label(int i) {
 
 static void setting(struct pd_ui* ui, struct pd_canvas* c, int x, int* y, int w, enum setting_row row,
                     const char* label, const char* value);
+static void compact_rows(struct pd_ui* ui, struct pd_canvas* c, int ix, int* yp, int iw, const struct pd_host_info* host,
+                         const struct pd_game* g);
 
 // The app's pages off HOME (SettingRows.kt's SETTINGS_PAGES and the sub-pages SPEED OPTIONS / DISPLAY OPTIONS), on a
 // host that asks for them (the desktop cores: hasCoreRows): on HOME a page's rows give way to one row that opens it,
@@ -273,8 +276,14 @@ static bool page_shows(struct pd_ui* ui, struct pd_canvas* c, int x, int* y, int
     return false;
 }
 
+static bool railed;
+static struct pd_ui* mutedUi;
+#include "pd_sakura_settings.inc"
+static int sk_follow_height(void) { return sk.on ? sk.rowH : ROW_H; }
+
 bool pd_ui_settings_page_back(struct pd_ui* ui) {
     if (!ui->settingsPage) return false;
+    if (sk.on) return sk_back(ui);
     ui->settingsNavId = HIT_SETTING + SETTING_PAGE_QOL + ui->settingsPage - PG_QOL; // the row that opened it
     ui->settingsPage = 0;
     ui->settingsScroll = ui->settingsHomeScroll;
@@ -283,6 +292,10 @@ bool pd_ui_settings_page_back(struct pd_ui* ui) {
 
 static void setting(struct pd_ui* ui, struct pd_canvas* c, int x, int* y, int w, enum setting_row row,
                     const char* label, const char* value) {
+    if (sk.on) {
+        sk_row(ui, c, row, label, value);
+        return;
+    }
     char keyBuf[16];
     if (filtering && !row_keys(row, keyBuf, sizeof keyBuf)) return;
     if (!page_shows(ui, c, x, y, w, label, value, true)) return;
@@ -360,6 +373,10 @@ static void theme_rows(struct pd_ui* ui, struct pd_canvas* c, int x, int* y, int
 }
 
 static void muted_row(struct pd_canvas* c, int x, int* y, int w, const char* label, const char* value) {
+    if (sk.on) {
+        sk_row(mutedUi, c, -1, label, value);
+        return;
+    }
     if (filtering) return;
     if (mutedUi && !page_shows(mutedUi, c, x, y, w, label, value, false)) return;
     flush_group(c, x, y);
@@ -382,6 +399,10 @@ static const char* groupName[MAX_GROUPS];
 static bool railed;
 
 void ui_settings_group(struct pd_ui* ui, int i) {
+    if (sk.on) {
+        sk_open(ui, i);
+        return;
+    }
     if (i < 0 || i >= groupCount) return;
     // The last group goes to the list's end, so what closes the list (CLOSE GAME / RESTART GAME) shows whole.
     ui->settingsScroll = ui_clamp_scroll(i == groupCount - 1 ? lastTotal : groupTop[i], lastTotal, listBottom - listTop);
@@ -467,6 +488,7 @@ static void group_rail(struct pd_ui* ui, struct pd_canvas* c, int x, int y, int 
 // LEFT from the rows takes the cursor onto the rail, on the group the list is showing (or the row's own group); UP / DOWN
 // move it, A opens that group (ui_settings_group, so the rows jump to its first setting), RIGHT goes back to the rows.
 bool pd_ui_settings_rail_control(struct pd_ui* ui, int dx, int dy, bool accept) {
+    if (sk.on) return sk_control(ui, dx, dy, accept);
     if (!railed || groupCount <= 0) return false;
     if (ui->settingsRail < 0) {
         if (dx >= 0) return false; // only LEFT leaves the rows
@@ -644,7 +666,8 @@ static void compact_rows(struct pd_ui* ui, struct pd_canvas* c, int ix, int* yp,
     pendingGroup = "APP";
     front_rows(ui, c, ix, yp, iw, host, "APP");
     if (host && host->hasCoreRows) setting(ui, c, ix, yp, iw, SETTING_RESET, "RESET SETTINGS", "...");
-    if (host && host->version && !filtering) {
+    if (host && host->version && sk.on) sk_row(ui, c, -1, "VERSION", host->version);
+    else if (host && host->version && !filtering) {
         ui_row(c, ix, *yp, iw, "VERSION", host->version, false);
         *yp += ROW_H;
     }
@@ -665,6 +688,7 @@ static void compact_rows(struct pd_ui* ui, struct pd_canvas* c, int ix, int* yp,
 void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s,
                      const struct pd_host_info* host) {
     ui->settingsNavCount = 0;
+    if (sk_settings(ui, c, g, host)) return;
     int x = MARGIN, w = c->w - 2 * MARGIN;
     if (ui->optionRailWidth > 0) {
         x += ui->optionRailWidth;
@@ -1255,20 +1279,23 @@ static void pick_list(struct pd_ui* ui, struct pd_canvas* c, const char* title, 
     title_window(c, y, title);
     y += TITLE_H + 4;
     // Two columns when one doesn't fit the screen (down the first, then the second, like the app's long menus).
-    const int cols = y + n * ROW_H + 2 * 7 + 4 > c->h - MARGIN ? 2 : 1, rows = (n + cols - 1) / cols;
-    int lf = pd_list_box(c, x, y, w, rows * ROW_H + 2 * 7 + 4);
+    const int room = c->h - MARGIN - y - 2 * 7 - 4;
+    const int least = sk_option_height(ui, c, 1, room) * 3 / 4;
+    const int cols = n * (least > ROW_H ? least : ROW_H) > room ? 2 : 1, rows = (n + cols - 1) / cols;
+    const int rowH = sk_option_height(ui, c, rows, room);
+    int lf = pd_list_box(c, x, y, w, rows * rowH + 2 * 7 + 4);
     const int colW = (w - 2 * (lf + 4)) / cols;
     ui->startId = HIT_OPTION + current; // the D-pad starts on the current choice
     for (int i = 0; i < n; i++) {
         const int ix = x + lf + 4 + (i / rows) * colW, iw = colW - (cols > 1 ? 6 : 0);
-        const int ry = y + lf + 2 + (i % rows) * ROW_H;
+        const int ry = y + lf + 2 + (i % rows) * rowH;
         bool on = i == current || ui->pressedId == HIT_OPTION + i;
-        if (on) pd_fill(c, ix - 4, ry, iw + 8, ROW_H, PD_ROW_SELECTED);
-        pd_text(c, ix + 10, pd_text_y(ry, ROW_H), pd_tr(options[i]), on ? PD_VALUE : PD_LABEL,
+        if (on) pd_fill(c, ix - 4, ry, iw + 8, rowH, PD_ROW_SELECTED);
+        pd_text(c, ix + 10, pd_text_y(ry, rowH), pd_tr(options[i]), on ? PD_VALUE : PD_LABEL,
                 on ? PD_VALUE_SHADOW : PD_LABEL_SHADOW);
-        if (i == current) pd_cursor(c, ix, ry, ROW_H, PD_LABEL, PD_LABEL_SHADOW);
-        ui_add_hit(ui, ix - 4, ry, iw + 8, ROW_H, HIT_OPTION + i);
-        if (i % rows < rows - 1 && i < n - 1) ui_row_divider(c, ix - 2, ry + ROW_H - 1, iw + 4);
+        if (i == current) pd_cursor(c, ix, ry, rowH, PD_LABEL, PD_LABEL_SHADOW);
+        ui_add_hit(ui, ix - 4, ry, iw + 8, rowH, HIT_OPTION + i);
+        if (i % rows < rows - 1 && i < n - 1) ui_row_divider(c, ix - 2, ry + rowH - 1, iw + 4);
     }
 }
 
@@ -1280,31 +1307,37 @@ static void toggle_page(struct pd_ui* ui, struct pd_canvas* c, const char* title
     int y = CONTENT_Y + 4;
     title_window(c, y, title);
     y += TITLE_H + 4;
-    int lf = pd_list_box(c, x, y, w, n * ROW_H + 2 * 7 + 4 + (note ? 16 : 0));
-    int ix = x + lf + 4, iw = w - 2 * (lf + 4);
+    const int room = c->h - MARGIN - y - 2 * 7 - 4 - (note ? 16 : 0), least = sk_option_height(ui, c, 1, room) * 3 / 4;
+    const int cols = least > ROW_H && n * least > room ? 2 : 1, rows = (n + cols - 1) / cols;
+    const int rowH = sk_option_height(ui, c, rows, room);
+    int lf = pd_list_box(c, x, y, w, rows * rowH + 2 * 7 + 4 + (note ? 16 : 0));
+    const int left = x + lf + 4, top = y + lf + 2, wide = w - 2 * (lf + 4);
+    int ix = left, iw = cols > 1 ? wide / 2 - 8 : wide;
     int ry = y + lf + 2;
     if (ui->startId < 0) ui->startId = HIT_OPTION;
     for (int i = 0; i < n; i++) {
         bool sel = ui->pressedId == HIT_OPTION + i;
+        ix = left + i / rows * (wide / 2 + 4);
+        ry = top + i % rows * rowH;
         if (on) {
             // A value of its own (HUD's LAYOUT / LOOK / SIZE), else ON / OFF.
             const char* v = values && values[i] ? values[i] : on[i] ? "ON" : "OFF";
-            ui_row(c, ix, ry, iw, labels[i], v, sel);
+            if (sel) pd_fill(c, ix - 4, ry, iw + 8, rowH, PD_ROW_SELECTED);
+            ui_row(c, ix, ry + (rowH - ROW_H) / 2, iw, labels[i], v, sel);
             if (muted && muted[i]) {
                 // Its value while the whole thing is off: shown, greyed.
-                pd_fill(c, ix + iw * 42 / 100, ry + 1, iw - iw * 42 / 100, ROW_H - 2, sel ? PD_ROW_SELECTED : PD_LIST_FILL);
-                pd_text(c, ix + iw * 42 / 100, pd_text_y(ry, ROW_H), v, PD_MUTED, PD_MUTED_SHADOW);
+                pd_fill(c, ix + iw * 42 / 100, ry + 1, iw - iw * 42 / 100, rowH - 2, sel ? PD_ROW_SELECTED : PD_LIST_FILL);
+                pd_text(c, ix + iw * 42 / 100, pd_text_y(ry, rowH), v, PD_MUTED, PD_MUTED_SHADOW);
             }
         } else {
-            if (sel) pd_fill(c, ix - 4, ry, iw + 8, ROW_H, PD_ROW_SELECTED);
-            pd_text(c, ix + 10, pd_text_y(ry, ROW_H), labels[i], sel ? PD_VALUE : PD_LABEL,
+            if (sel) pd_fill(c, ix - 4, ry, iw + 8, rowH, PD_ROW_SELECTED);
+            pd_text(c, ix + 10, pd_text_y(ry, rowH), labels[i], sel ? PD_VALUE : PD_LABEL,
                     sel ? PD_VALUE_SHADOW : PD_LABEL_SHADOW);
         }
-        ui_add_hit(ui, ix - 4, ry, iw + 8, ROW_H, HIT_OPTION + i);
-        if (i < n - 1) ui_row_divider(c, ix - 2, ry + ROW_H - 1, iw + 4);
-        ry += ROW_H;
+        ui_add_hit(ui, ix - 4, ry, iw + 8, rowH, HIT_OPTION + i);
+        if (i % rows < rows - 1 && i < n - 1) ui_row_divider(c, ix - 2, ry + rowH - 1, iw + 4);
     }
-    if (note) pd_text_fit(c, ix, ry + 2, iw, note, PD_MUTED, PD_MUTED_SHADOW);
+    if (note) pd_text_fit(c, left, top + rows * rowH + 2, wide, note, PD_MUTED, PD_MUTED_SHADOW);
 }
 
 static void tab_bar_page(struct pd_ui* ui, struct pd_canvas* c) {
@@ -1428,8 +1461,9 @@ static void confirm(struct pd_ui* ui, struct pd_canvas* c, const char* title, co
     y += h + 6;
     int bw = 96;
     ui->startId = HIT_NO; // cancel first
-    ui_button(ui, c, c->w / 2 - bw - 6, y, bw, 24, yes, HIT_YES);
-    ui_button(ui, c, c->w / 2 + 6, y, bw, 24, "CANCEL", HIT_NO);
+    const int tall = sk_option_height(ui, c, 1, c->h - MARGIN - y), bh = tall > 24 ? tall : 24;
+    ui_button(ui, c, c->w / 2 - bw - 6, y, bw, bh, yes, HIT_YES);
+    ui_button(ui, c, c->w / 2 + 6, y, bw, bh, "CANCEL", HIT_NO);
 }
 
 void ui_overlay(struct pd_ui* ui, struct pd_canvas* c) {

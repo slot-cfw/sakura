@@ -17,7 +17,8 @@
 // (pd_ui_draw hands the tabs the canvas above it).
 #define CONTENT_Y MARGIN
 // The tab bar: 28 tall (22 at TEXT SIZE SMALL, whose labels are smaller), 2 above the edge.
-#define TAB_BAR_H (pd_font_size_small() ? 22 : 28)
+extern int ui_bar_height;
+#define TAB_BAR_H (ui_bar_height ? ui_bar_height : pd_font_size_small() ? 22 : 28)
 #define BAR_Y(c) ((c)->h - TAB_BAR_H - 2)
 #define MARGIN 4
 #define ROW_H pd_list_row(18)
@@ -25,6 +26,8 @@
 // Hit ids.
 // The game pd_ui_draw is drawing (its names and types for the widgets that aren't handed it).
 extern const struct pd_game* ui_game;
+bool ui_sakura(const struct pd_host_info* host);
+void ui_settings_tapped(struct pd_ui* ui, int id);
 
 enum {
     HIT_TAB = 140,         // + tab (past HIT_HOME: 100 + a tab ran into HIT_FF, MORE's TAB BAR and the scroll bar)

@@ -722,6 +722,53 @@ int pd_text_mini(struct pd_canvas* c, int x, int y, const char* s, uint32_t colo
     return ow;
 }
 
+int pd_text_sized_width(const char* s, int num, int den) {
+    s = shown(s);
+    if (smooth_on()) return pd_smooth->text(NULL, 0, 0, s, 0, 1, 1, 1);
+    int w = 0;
+    while (*s) w += pd_font_pixel_glyph(next_codepoint(&s))->advance;
+    return (w * num + den - 1) / den;
+}
+
+int pd_text_sized(struct pd_canvas* c, int x, int y, const char* s, uint32_t color, uint32_t shadow, int num, int den) {
+    enum { MAX_W = 640, MAX_H = 48 };
+    static uint16_t cover[MAX_H][MAX_W];
+    if (smooth_on()) return pd_text(c, x, y + (PD_FONT_HEIGHT * num / den - PD_FONT_HEIGHT) / 2, s, color, shadow);
+    const int width = pd_text_sized_width(s, num, den), h = (PD_FONT_HEIGHT * num + den - 1) / den;
+    if (h > MAX_H) return width;
+    memset(cover, 0, sizeof cover);
+    int column = 0;
+    for (const char* p = shown(s); *p;) {
+        const struct pd_glyph* g = pd_font_pixel_glyph(next_codepoint(&p));
+        for (int row = 0; row < PD_FONT_HEIGHT; row++)
+            for (int k = 0, bits = g->rows[row]; bits; k++, bits >>= 1) {
+                if (!(bits & 1)) continue;
+                const int left = (column + k) * num, right = left + num, top = row * num, bottom = top + num;
+                for (int oy = top / den; oy * den < bottom; oy++)
+                    for (int ox = left / den; ox * den < right && ox < MAX_W; ox++) {
+                        const int x0 = ox * den > left ? ox * den : left, x1 = (ox + 1) * den < right ? (ox + 1) * den : right;
+                        const int y0 = oy * den > top ? oy * den : top, y1 = (oy + 1) * den < bottom ? (oy + 1) * den : bottom;
+                        cover[oy][ox] += (uint16_t) ((x1 - x0) * (y1 - y0));
+                    }
+            }
+        column += g->advance;
+    }
+    for (int pass = shadow == PD_NO_SHADOW || pd_modern ? 1 : 0; pass < 2; pass++)
+        for (int oy = 0; oy < h; oy++)
+            for (int ox = 0; ox < width + 2 && ox < MAX_W; ox++) {
+                const int strong = cover[oy][ox] * 255 * 3 / (den * den * 2), k = strong > 255 ? 255 : strong, px = x + ox + !pass, py = y + oy + !pass;
+                if (k < 8 || px < c->cx0 || px >= c->cx1 || py < c->cy0 || py >= c->cy1) continue;
+                const uint32_t ink = pass ? color : shadow;
+                if (c->s > 1) {
+                    if (k >= 128) pd_fill(c, px, py, 1, 1, ink);
+                } else {
+                    uint32_t* at = &c->px[py * c->w + px];
+                    *at = k >= 250 ? ink : text_blend(*at, ink, k);
+                }
+            }
+    return width;
+}
+
 int pd_text_scaled(struct pd_canvas* c, int x, int y, const char* s, uint32_t color, uint32_t shadow, int scale) {
     if (scale <= 1) return pd_text(c, x, y, s, color, shadow);
     s = shown(s);

@@ -126,6 +126,8 @@ int pd_text_narrow(struct pd_canvas* c, int x, int y, const char* utf8, uint32_t
 // The same, every font column moved [shift] columns over (an outline's copies, on the narrowed grid).
 int pd_text_narrow_shifted(struct pd_canvas* c, int x, int y, const char* utf8, uint32_t color, int scale, int num, int den,
                            int shift);
+int pd_text_sized(struct pd_canvas* c, int x, int y, const char* utf8, uint32_t color, uint32_t shadow, int num, int den);
+int pd_text_sized_width(const char* utf8, int num, int den);
 int pd_text_width(const char* utf8);
 // Pixel Operator's width whatever TEXT SIZE says: pd_text_narrow's letters (times num / den).
 int pd_text_width_pixel(const char* utf8);

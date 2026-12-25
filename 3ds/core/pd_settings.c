@@ -78,6 +78,7 @@ void pd_settings_defaults(struct pd_settings* s) {
     s->autoRun = false;
     s->darkMode = s->darkAuto = false;
     s->viewModern = false;
+    s->myThemeInGame = true;
     s->fontSmooth = s->fontRetro = 0;
     s->fontSize = 100;
     s->ffNormal = false;

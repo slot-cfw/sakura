@@ -21,7 +21,7 @@ static void cycle_button(struct pd_settings* s, int row);
 
 #define CHIP_H TAB_BAR_H
 #define FF_W 28
-#define ICON_CHIP_W (pd_font_size_small() ? 24 : 30) // MORE / the gear: 12 px smoothed icons at SMALL
+#define ICON_CHIP_W (ui_bar_height >= 40 ? 38 : pd_font_size_small() && !ui_bar_height ? 24 : 30) // MORE / the gear: 12 px smoothed icons at SMALL
 #define CHIP_GAP 2
 #define SHOULDER_W 16
 // How far the stylus moves on a list before it scrolls instead of tapping.
@@ -451,6 +451,8 @@ static void focus_ring(struct pd_ui* ui, struct pd_canvas* c) {
 }
 
 const struct pd_game* ui_game;
+int ui_bar_height;
+bool ui_sakura(const struct pd_host_info* host) { return host && host->hasCoreRows && !host->fullSettings; }
 bool (*pd_ui_backdrop_hook)(struct pd_canvas* b);
 
 // Built while the game loads, not by the paint after the first battle: the party slots' art, the type tags and the
@@ -473,6 +475,7 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
         pd_font_set(NULL, 0);
     }
     ui_game = g;
+    ui_bar_height = !ui_sakura(host) ? 0 : c->h >= 300 ? 40 : c->h >= 240 ? 28 : 0;
     ui->hitCount = 0;
     ui->startId = -1;
     ui->drawn = s;
@@ -639,6 +642,7 @@ bool ui_summary_learn(struct pd_ui* ui) {
 }
 
 static void act(struct pd_ui* ui, int id) {
+    ui_settings_tapped(ui, id);
     ui->settingsRail = -1;
     if ((ui->overlay == PD_OVERLAY_PICK_GAME || (ui->overlay == PD_OVERLAY_NONE && ui->pickerShown)) &&
         ui_game_picker_act(ui, id, ui->pickerCount))
