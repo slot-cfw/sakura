@@ -375,7 +375,7 @@ void ui_bag_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, 
         return;
     }
     const struct pd_bag_palette* p = ui->bagPalette ? ui->bagPalette : pd_bag_cur;
-    if (p->hasBackdrop) {
+    if (p->hasBackdrop && !ui_sakura(host)) {
         for (int y = 0; y < c->h; y += 8) pd_fill(c, 0, y, c->w, 8, (y / 8) % 2 ? p->backdropB : p->backdropA);
     }
     static struct bag_view v;

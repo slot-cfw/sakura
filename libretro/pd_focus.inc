@@ -15,6 +15,31 @@ static struct screen screen_of(const struct pd_ui *u) {
   return (struct screen){u->tab, u->overlay, u->summarySlot, u->dexOpen, u->dexOpen ? u->dexPage : -1};
 }
 static void focus_new_screen(void) { lastScreen.tab = -1; }
+static struct pd_host_info host;
+static bool bar_enter(struct pd_ui *u) {
+  if (!ui_sakura(&host) || (u->overlay != PD_OVERLAY_NONE && u->overlay != PD_OVERLAY_MORE) || u->itemPicking)
+    return false;
+  u->bagTabs = false;
+  return u->barFocus = true;
+}
+static bool bar_control(struct pd_ui *u, int dx, bool up, bool accept, bool back, bool *close) {
+  if (u->overlay != PD_OVERLAY_NONE && u->overlay != PD_OVERLAY_MORE)
+    u->barFocus = false;
+  if (!u->barFocus)
+    return false;
+  if (back)
+    *close = true;
+  else if (dx)
+    pd_ui_next_tab(u, dx);
+  else if (up || accept)
+    u->barFocus = false;
+  return true;
+}
+static bool settings_at_end(const struct pd_ui *u) {
+  if (!u->settingsNavCount)
+    return false;
+  return u->settingsNav[u->settingsNavCount - 1].id == u->settingsNavId;
+}
 // What the cursor can land on: not the tab bar, nor a scrim or a list's drag area.
 static bool bag_browsing(const struct pd_ui *u) {
   return u->tab == PD_TAB_BAG && u->overlay == PD_OVERLAY_NONE && !u->itemPicking && u->bagSelected < 0;
@@ -239,8 +264,11 @@ static int focusRetry = -1;
 static bool focus_step(struct pd_ui *u, int direction, bool scroll);
 static void focus_move(struct pd_ui *u, int direction) {
   focusRetry = -1;
+  const int from = focusId;
   if (!focus_step(u, direction, true))
     focusRetry = direction;
+  else if (direction == DOWN && focusId == from)
+    bar_enter(u);
 }
 /* After a draw: a scrolled move's second half, onto the row now shown (no further scroll). */
 static int focus_after_draw(struct pd_ui *u, int at) {
@@ -248,7 +276,10 @@ static int focus_after_draw(struct pd_ui *u, int at) {
     return at;
   int d = focusRetry;
   focusRetry = -1;
+  const int from = focusId;
   focus_step(u, d, false);
+  if (d == DOWN && focusId == from)
+    bar_enter(u);
   return focus_index(u, focusId);
 }
 /* The cursor's step; false when there was nothing that way and the list scrolled one row instead. */

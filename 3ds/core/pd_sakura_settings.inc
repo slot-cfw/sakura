@@ -57,7 +57,7 @@ static void sk_row(struct pd_ui* ui, struct pd_canvas* c, int row, const char* l
     sk.y += sk.rowH;
     if (row >= 0) settings_nav_row(ui, id, y + ui->settingsScroll - listTop);
     if (y >= listBottom || y + sk.rowH <= listTop) return;
-    const bool on = row >= 0 && (ui->pressedId == id || (ui->shoulderTabs && ui->overlay == PD_OVERLAY_NONE && ui->settingsNavId == id));
+    const bool on = row >= 0 && (ui->pressedId == id || (ui->shoulderTabs && !ui->barFocus && ui->overlay == PD_OVERLAY_NONE && ui->settingsNavId == id));
     const struct pd_key* key = pd_style ? &pd_style->tabOpen : NULL;
     if (on) pd_fill(c, sk.x, y, sk.w, sk.rowH, key ? key->low : PD_ROW_SELECTED);
     else pd_fill(c, sk.x, y + sk.rowH - 1, sk.w, 1, PD_DIVIDER);
@@ -117,7 +117,7 @@ static void sk_tiles(struct pd_ui* ui, struct pd_canvas* c) {
         const int col = i % SK_COLUMNS, id = HIT_SETTINGS_GROUP + groups[i];
         const int x = MARGIN + col * (tileW + SK_GAP), y = CONTENT_Y + i / SK_COLUMNS * (tileH + SK_GAP);
         const int width = col || i == n - 1 ? MARGIN + w - x : tileW;
-        const bool on = ui->pressedId == id || (ui->shoulderTabs && i == selected);
+        const bool on = ui->pressedId == id || (ui->shoulderTabs && !ui->barFocus && i == selected);
         const char* name = sk_name(groups[i]);
         int num = 11;
         if (pd_text_sized_width(name, num, 8) > width - 12) num = 8;

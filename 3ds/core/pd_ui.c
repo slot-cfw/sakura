@@ -311,6 +311,12 @@ static bool on_bar(const struct pd_ui* ui, enum pd_tab t) {
 static void chip(struct pd_ui* ui, struct pd_canvas* c, int x, int w, bool open, int id) {
     // HeartGold's two-tone face, like every companion button (the app's tab chips).
     pd_chip_face(c, x, BAR_Y(c), w, CHIP_H, open || ui->pressedId == id);
+    if (open && ui->barFocus) {
+        pd_fill(c, x, BAR_Y(c), w, 2, 0xFF7331);
+        pd_fill(c, x, BAR_Y(c) + CHIP_H - 2, w, 2, 0xFF7331);
+        pd_fill(c, x, BAR_Y(c), 2, CHIP_H, 0xFF7331);
+        pd_fill(c, x + w - 2, BAR_Y(c), 2, CHIP_H, 0xFF7331);
+    }
     ui_add_hit(ui, x, BAR_Y(c), w, CHIP_H, id);
 }
 
@@ -516,6 +522,7 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
             else pd_battle_backdrop(b);
         }
         else if (pd_ui_backdrop_hook && pd_ui_backdrop_hook(b)) {} // MY LOOK's picture, whatever the game
+        else if (ui_sakura(host)) pd_fill(b, 0, 0, b->w, b->h, pd_style ? pd_style->well : pd_backdrop_colors[0]);
         else if (!pd_party_backdrop(b, g)) pd_backdrop(b);
         if (b != c) {
             pd_canvas_copy(c, 0, 0, b, ui->backdropX, ui->backdropY, c->w, c->h);
@@ -1151,6 +1158,7 @@ bool pd_ui_touch(struct pd_ui* ui, int x, int y, bool down) {
             ui->touchY0 = y;
             ui->touchLastY = y;
             ui->pressedId = id;
+            if (id != HIT_MORE && !(id >= HIT_TAB && id < HIT_TAB + PD_TAB_COUNT)) ui->barFocus = false;
             // A box Pokémon can be dragged onto another slot of the same box (a swap when it is taken).
             ui->boxDragFrom = ui->boxDragTo = -1;
             if (ui->tab == PD_TAB_BOXES && !ui->boxSummary && ui->boxMoves && id >= HIT_BOX_SLOT &&

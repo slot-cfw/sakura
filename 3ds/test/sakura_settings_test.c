@@ -277,6 +277,24 @@ static void test_fixed_rows_hidden(void) {
     assert(nav_top(SETTING_IN_GAME) < below);
 }
 
+static void test_bar_cursor(void) {
+    start(480, 320);
+    ui.settingsPage = 0;
+    ui.barFocus = true;
+    draw();
+    const struct pd_hit* gear = hit(HIT_TAB + PD_TAB_SETTINGS);
+    assert(gear && pixels[gear->y * canvas.w + gear->x + 3] == 0xFF7331);
+    const uint32_t back = pixels[1 * canvas.w + 1];
+    for (int y = 0; y < 3; y++) assert(pixels[y * canvas.w + 1] == back);
+    assert(pixels[(canvas.h - 1) * canvas.w + 1] == back);
+    tap(HIT_SETTINGS_GROUP + 3);
+    assert(!ui.barFocus && ui.settingsPage == 4);
+    ui.barFocus = true;
+    draw();
+    tap(HIT_TAB + PD_TAB_SETTINGS);
+    assert(ui.barFocus);
+}
+
 int main(void) {
     pd_style_enable(true);
     for (int small = 0; small < 2; small++) {
@@ -291,6 +309,7 @@ int main(void) {
         test_drag();
         test_odd_and_emptied();
         test_fixed_rows_hidden();
+        test_bar_cursor();
         test_overlays(341, 256);
         test_overlays(480, 320);
         test_languages();

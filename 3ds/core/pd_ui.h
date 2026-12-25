@@ -892,6 +892,7 @@ struct pd_ui {
     int barY, barH, barThumb, barMax; // that bar, as last drawn
     bool keyFocus; // the game's buttons are on the companion: pd_ui_focus_*, L / R keys at the tab bar's ends
     int focusId;   // the hit a host's D-pad focus is on, drawn as that part's own cursor (-1 = none)
+    bool barFocus;
     int startId;   // set by each draw: where a D-pad starts on this screen (-1 = its first item)
     struct pd_hit hits[PD_UI_MAX_HITS];
     int hitCount;

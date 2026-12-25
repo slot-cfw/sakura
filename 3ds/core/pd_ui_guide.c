@@ -640,7 +640,7 @@ static void pin_button(struct pd_ui* ui, struct pd_canvas* c, int i, int right, 
 }
 
 static void draw_list(struct pd_ui* ui, struct pd_canvas* c, int x, int y, int w, int h, bool follow) {
-    const int focus = ui->guideController ? ui->guideRowFocus : ui->focusId - HIT_GUIDE_ROW;
+    const int focus = ui->barFocus ? -1 : ui->guideController ? ui->guideRowFocus : ui->focusId - HIT_GUIDE_ROW;
     int total = 0, focusTop = -1, focusH = 0;
     for (int si = 0; si < sectionCount; si++) {
         total += ROW + note_height(&sections[si], w - 12);
@@ -734,7 +734,7 @@ static int draw_pages(struct pd_ui* ui, struct pd_canvas* c, const char* const* 
             const bool open = ui->guidePage == i || ui->pressedId == HIT_GUIDE_PAGE + i;
             pd_chip_face(c, MARGIN, ty, colW, th, open);
             pd_text_fit(c, MARGIN + 8, pd_text_y(ty, th - (open ? 1 : 2)), colW - 14, labels[i], pd_chip_text(open), pd_chip_shadow(open));
-            if (ui->guideController && ui->guideRowFocus < 0 && ui->guidePageFocus == i) guide_focus(c, MARGIN, ty, colW, th);
+            if (ui->guideController && !ui->barFocus && ui->guideRowFocus < 0 && ui->guidePageFocus == i) guide_focus(c, MARGIN, ty, colW, th);
             ui_add_hit(ui, MARGIN, ty, colW, th, HIT_GUIDE_PAGE + i);
         }
         return colW;
@@ -751,7 +751,7 @@ static int draw_pages(struct pd_ui* ui, struct pd_canvas* c, const char* const* 
         if (i < count - 1) {
             for (int dx = 4; dx < rw - 4; dx += 4) pd_fill(c, rx + dx, ry + rowH - 1, 2, 1, PD_DIVIDER);
         }
-        if (ui->guideController && ui->guideRowFocus < 0 && ui->guidePageFocus == i)
+        if (ui->guideController && !ui->barFocus && ui->guideRowFocus < 0 && ui->guidePageFocus == i)
             guide_focus(c, rx, ry, rw, rowH);
         ui_add_hit(ui, rx, ry, rw, rowH, HIT_GUIDE_PAGE + i);
     }

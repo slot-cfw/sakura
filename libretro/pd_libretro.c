@@ -6387,7 +6387,8 @@ static void draw_dual_companion(const struct pd_dual_screen *dual, bool ff, bool
   if (host.hasStates && statesOpen && (!stateTabWas || frames % 30 == 0))
     state_refresh();
   stateTabWas = statesOpen;
-  ui.focusId = companion ? focusId : -1;
+  if (!companion) ui.barFocus = false;
+  ui.focusId = companion && !ui.barFocus ? focusId : -1;
   host.ffOn = ffShown;
   host.hasState = false;
   host.flightReady = freeFlight && fly_flyer(&snap) >= 0;
@@ -6407,7 +6408,8 @@ static void draw_dual_companion(const struct pd_dual_screen *dual, bool ff, bool
   map_cursor_sync(&ui, &game, &snap);
   if (companion && (ui.tab != PD_TAB_GUIDE || (ui.overlay != PD_OVERLAY_NONE && ui.overlay != PD_OVERLAY_GUIDE_NOTICE))) {
     const int focus = focus_after_draw(&ui, focus_resolve(&ui));
-    if (ui.overlay != PD_OVERLAY_NONE ||
+    if (ui.barFocus) {
+    } else if (ui.overlay != PD_OVERLAY_NONE ||
         (ui.tab != PD_TAB_SETTINGS && (ui.tab != PD_TAB_PARTY || ui.summarySlot < 0) &&
          !(ui.tab == PD_TAB_BAG && ui.bagTabs)))
       focus_draw(&ui, focus);
@@ -6633,8 +6635,10 @@ RETRO_API void retro_run(void) {
     // The frame it opens, no press reaches its page either: a frontend that reports the button as A too pressed the row
     // the cursor was left on (Discord, 1.7.2-beta.6 on an RG34XXSP: SETTINGS opened in FF SPEED's pick-list). A key
     // held through the open gives no new press until it's let go.
-    if (!wasCompanion && companion)
+    if (!wasCompanion && companion) {
       pressedKeys = 0;
+      bar_enter(&ui);
+    }
   }
   // The HUD button: the cursor goes onto the HUD, the D-pad moves it, A presses what it is on, B / the button leave.
   if (hudFocus && (companion || !hudShown)) {
@@ -6928,9 +6932,16 @@ RETRO_API void retro_run(void) {
     const bool backing = down(B);
     const bool shoulder = down(L) || down(R);
     bool closeMap = false;
-    const bool mapHandled = (backing || !shoulder) &&
+    bool closeBar = false;
+    const bool barHandled = (backing || !shoulder) &&
+        bar_control(&ui, down(RIGHT) - down(LEFT), down(UP), down(A), backing, &closeBar);
+    const bool mapEnd = !barHandled && !shoulder && !backing && down(DOWN) && ui.tab == PD_TAB_MAP &&
+        ui.overlay == PD_OVERLAY_NONE && mapCursor.ready && focusId == HIT_MAP && mapCursor.ty >= mapCursor.maxY && bar_enter(&ui);
+    const bool mapHandled = !barHandled && !mapEnd && (backing || !shoulder) &&
         map_control(&ui, down(RIGHT) - down(LEFT), down(DOWN) - down(UP), down(A), backing, down(SELECT), &closeMap);
-    if (polishedActions && ui.tab == PD_TAB_BAG && !ui.itemPicking && ui.overlay == PD_OVERLAY_NONE &&
+    if (barHandled || mapEnd) {
+      if (closeBar) companion = false;
+    } else if (polishedActions && ui.tab == PD_TAB_BAG && !ui.itemPicking && ui.overlay == PD_OVERLAY_NONE &&
         R2 != companionBtn && R2 != quickBtn && R2 != hudBtn && down(R2)) {
       const char *why = pd_field_input_reason(game.sha1, pd_lr_read_memory, core);
       if (why)
@@ -6941,7 +6952,8 @@ RETRO_API void retro_run(void) {
       else
         notice(pd_field_input_message(&gameInput.field));
     } else if (mapHandled) {
-      if (closeMap) companion = false;
+      if (closeMap && !bar_enter(&ui)) companion = false;
+    } else if (backing && ui.overlay == PD_OVERLAY_MORE && bar_enter(&ui)) {
     } else if (backing && ui.tab == PD_TAB_BAG && ui.bagTabs && ui.overlay == PD_OVERLAY_NONE) {
       ui.bagTabs = false; // B on the pocket tab bar: back to the list
       focusId = -1;
@@ -6951,7 +6963,7 @@ RETRO_API void retro_run(void) {
       const int slot = ui.tab == PD_TAB_PARTY ? ui.summarySlot : -1;
       if (polishedActions && ui.tab == PD_TAB_BATTLE && (ui.battleChoosingMove || ui.battleChoosingMon))
         ui.battleChoosingMove = ui.battleChoosingMon = false;
-      else if (!pd_ui_back(&ui))
+      else if (!pd_ui_back(&ui) && !bar_enter(&ui))
         companion = false;
       if (places) focusId = HIT_MAP_PLACES;
       if (slot >= 0 && ui.summarySlot < 0) focusId = HIT_SLOT + slot;
@@ -7026,12 +7038,19 @@ RETRO_API void retro_run(void) {
           if (down(A)) focus_activate(&ui);
         }
       } else if (ui.tab == PD_TAB_GUIDE && (ui.overlay == PD_OVERLAY_NONE || ui.overlay == PD_OVERLAY_GUIDE_NOTICE)) {
+        const int row = ui.guideRowFocus, page = ui.guidePageFocus;
         pd_ui_guide_control(&ui, down(RIGHT) - down(LEFT), down(DOWN) - down(UP), down(A));
+        if (down(DOWN) && !down(A) && row == ui.guideRowFocus && page == ui.guidePageFocus)
+          bar_enter(&ui);
       } else if (ui.tab == PD_TAB_SETTINGS && ui.overlay == PD_OVERLAY_NONE) {
         const int dx = down(RIGHT) - down(LEFT), dy = down(DOWN) - down(UP);
         // LEFT takes the cursor onto the group tabs; there A opens one and RIGHT comes back to the rows.
-        if (!pd_ui_settings_rail_control(&ui, dx, dy, down(A)))
+        const int tile = ui.settingsRail;
+        if (dy > 0 && ui.settingsPage && settings_at_end(&ui) && bar_enter(&ui)) {
+        } else if (!pd_ui_settings_rail_control(&ui, dx, dy, down(A)))
           pd_ui_settings_control(&ui, dy, down(A));
+        else if (dy > 0 && !down(A) && !ui.settingsPage && tile == ui.settingsRail)
+          bar_enter(&ui);
       } else {
         for (int k = RIGHT; k <= DOWN; k++) {
           if (!down(k) || (ui.overlay == PD_OVERLAY_PLACES && (k == LEFT || k == RIGHT))) continue;
@@ -7668,7 +7687,7 @@ RETRO_API void retro_run(void) {
     if (host.hasStates && statesOpen && (!stateTabWas || !companionWas || frames % 30 == 0))
       state_refresh();
     stateTabWas = statesOpen;
-    ui.focusId = focusId;
+    ui.focusId = ui.barFocus ? -1 : focusId;
     host.ffOn = ffShown;
     host.hasState = false;
     host.flightReady = freeFlight && fly_flyer(&snap) >= 0; // MAP's TAKE OFF / LAND
@@ -7719,7 +7738,8 @@ RETRO_API void retro_run(void) {
     map_cursor_sync(&ui, &game, &snap);
     if (ui.tab != PD_TAB_GUIDE || (ui.overlay != PD_OVERLAY_NONE && ui.overlay != PD_OVERLAY_GUIDE_NOTICE)) {
       const int focus = focus_after_draw(&ui, focus_resolve(&ui));
-      if (ui.overlay != PD_OVERLAY_NONE ||
+      if (ui.barFocus) {
+      } else if (ui.overlay != PD_OVERLAY_NONE ||
           (ui.tab != PD_TAB_SETTINGS && (ui.tab != PD_TAB_PARTY || ui.summarySlot < 0) &&
            !(ui.tab == PD_TAB_BAG && ui.bagTabs)))
         focus_draw(&ui, focus);
