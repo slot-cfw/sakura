@@ -7054,7 +7054,7 @@ RETRO_API void retro_run(void) {
         const int tile = ui.settingsRail;
         if (dy > 0 && ui.settingsPage && settings_at_end(&ui) && bar_enter(&ui)) {
         } else if (!pd_ui_settings_rail_control(&ui, dx, dy, down(A)))
-          pd_ui_settings_control(&ui, dy, down(A));
+          dx && !dy && !down(A) && ui_sakura(&host) ? pd_ui_settings_adjust(&ui, dx) : pd_ui_settings_control(&ui, dy, down(A));
         else if (dy > 0 && !down(A) && !ui.settingsPage && tile == ui.settingsRail)
           bar_enter(&ui);
       } else {

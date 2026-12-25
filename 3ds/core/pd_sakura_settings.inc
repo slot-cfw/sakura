@@ -5,7 +5,8 @@ static const char* const SK_NAMES[SK_COUNT] = {
 enum { SK_COLUMNS = 2, SK_GAP = 4 };
 
 static struct {
-    bool on, drawing;
+    bool on, drawing, measuring;
+    int pickCount, pickCurrent;
     int group, open, rowH, num, y, x, w;
     int rows[SK_COUNT];
 } sk;
@@ -192,6 +193,33 @@ bool ui_settings_step(struct pd_ui* ui, int dir) {
     while (!sk.rows[at]);
     sk_open(ui, at);
     return true;
+}
+
+bool ui_settings_adjustable(const struct pd_ui* ui) {
+    if (!sk.on) return false;
+    for (int i = 0; i < ui->settingsNavCount; i++)
+        if (ui->settingsNav[i].id == ui->settingsNavId) return ui->settingsNavId != HIT_SETTING + SETTING_PAGE_BACK;
+    return false;
+}
+
+int ui_pick_measure(struct pd_ui* ui, int* current) {
+    static uint32_t pixel[1];
+    struct pd_canvas c;
+    pd_canvas_init(&c, 1, 1, pixel);
+    const int hits = ui->hitCount, start = ui->startId;
+    sk.pickCount = sk.pickCurrent = 0;
+    const bool list = ui->overlay != PD_OVERLAY_TAB_BAR && ui->overlay != PD_OVERLAY_PICK_GAME &&
+                      (ui->overlay < PD_OVERLAY_CONFIRM_SAVE || ui->overlay > PD_OVERLAY_CONFIRM_LEAVE) &&
+                      ui->overlay != PD_OVERLAY_CONFIRM_RESET && ui->overlay != PD_OVERLAY_CONFIRM_RESTART;
+    if (list) {
+        sk.measuring = true;
+        ui_overlay(ui, &c);
+        sk.measuring = false;
+    }
+    ui->hitCount = hits;
+    ui->startId = start;
+    *current = sk.pickCurrent;
+    return sk.pickCount;
 }
 
 static bool sk_back(struct pd_ui* ui) {

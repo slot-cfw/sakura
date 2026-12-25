@@ -1271,6 +1271,11 @@ static void title_window(struct pd_canvas* c, int y, const char* title) {
 
 static void pick_list(struct pd_ui* ui, struct pd_canvas* c, const char* title, const char* const* options, int n,
                       int current) {
+    if (sk.measuring) {
+        sk.pickCount = n;
+        sk.pickCurrent = current;
+        return;
+    }
     int x = MARGIN, w = c->w - 2 * MARGIN;
     int y = CONTENT_Y + 8;
     title_window(c, y, title);

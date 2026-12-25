@@ -320,6 +320,89 @@ static void test_buttons(int w, int h) {
     assert(settings.companionBtn == PD_BTN_X && settings.quickBtn == PD_BTN_L3 && settings.hudBtn == PD_BTN_NONE);
 }
 
+static void step(int dx) {
+    ui.action = PD_ACTION_NONE;
+    const int row = ui.settingsNavId, page = ui.settingsPage;
+    assert(pd_ui_settings_adjust(&ui, dx));
+    draw();
+    assert(ui.overlay == PD_OVERLAY_NONE && ui.settingsPage == page && ui.settingsNavId == row);
+}
+
+static void select_row(int page, int id) {
+    assert(offered(page, id));
+    ui.settingsNavId = HIT_SETTING + id;
+    draw();
+}
+
+static void test_adjust(int w, int h) {
+    start(w, h);
+    assert(!pd_ui_settings_adjust(&ui, 1));
+
+    select_row(0, SETTING_FLY_ON);
+    settings.flightVehicle = 0;
+    step(-1);
+    assert(settings.flightVehicle == 0 && ui.action == PD_ACTION_NONE);
+    for (int i = 1; i < 4; i++) {
+        step(1);
+        assert(settings.flightVehicle == i && ui.action == PD_ACTION_SETTINGS_CHANGED);
+    }
+    step(1);
+    assert(settings.flightVehicle == 3 && ui.action == PD_ACTION_NONE);
+    step(-1);
+    assert(settings.flightVehicle == 2);
+
+    select_row(3, SETTING_ZOOM);
+    settings.zoom = 0;
+    step(1);
+    step(1);
+    step(-1);
+    assert(settings.zoom == 1);
+
+    select_row(4, SETTING_HUD);
+    const bool hud = settings.hud;
+    step(1);
+    assert(settings.hud != hud && ui.action == PD_ACTION_SETTINGS_CHANGED);
+    step(-1);
+    assert(settings.hud == hud);
+
+    host.fewButtons = true;
+    select_row(7, SETTING_COMPANION_BTN);
+    step(1);
+    assert(settings.companionBtn == PD_BTN_Y);
+    step(-1);
+    assert(settings.companionBtn == PD_BTN_X);
+    host.fewButtons = false;
+    draw();
+    step(-1);
+    step(-1);
+    assert(settings.companionBtn == PD_BTN_R2);
+
+    for (int page = 0; page < 9; page++) {
+        ui.settingsPage = page + 1;
+        ui.settingsNavId = -1;
+        draw();
+        for (int i = 0; ui.settingsPage == page + 1 && i < ui.settingsNavCount; i++) {
+            const int id = ui.settingsNav[i].id;
+            if (id == HIT_SETTING + SETTING_TAB_BAR || id == HIT_SETTING + SETTING_RESET) {
+                const struct pd_settings before = settings;
+                ui.settingsNavId = id;
+                draw();
+                step(1);
+                assert(!memcmp(&before, &settings, sizeof before) && ui.action == PD_ACTION_NONE);
+                continue;
+            }
+            const struct pd_settings before = settings;
+            ui.settingsNavId = id;
+            draw();
+            step(1);
+            if (!memcmp(&before, &settings, sizeof before)) step(-1);
+            if (!memcmp(&before, &settings, sizeof before)) printf("row %d on page %d keeps A only\n", id - HIT_SETTING, page);
+            settings = before;
+            draw();
+        }
+    }
+}
+
 static void test_bar_cursor(void) {
     start(480, 320);
     ui.settingsPage = 0;
@@ -354,6 +437,8 @@ int main(void) {
         test_fixed_rows_hidden();
         test_buttons(341, 256);
         test_buttons(480, 320);
+        test_adjust(341, 256);
+        test_adjust(480, 320);
         test_bar_cursor();
         test_overlays(341, 256);
         test_overlays(480, 320);

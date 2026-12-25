@@ -18,6 +18,7 @@
 #include "pd_ui_internal.h"
 
 static void cycle_button(struct pd_ui* ui, int row);
+static int cycleDir = 1;
 
 #define CHIP_H TAB_BAR_H
 #define FF_W 28
@@ -1065,7 +1066,7 @@ static void act(struct pd_ui* ui, int id) {
                : id == HIT_SETTING + SETTING_AUTO_ZOOM_BATTLE ? &ui->settings->autoZoomBattle : &ui->settings->autoZoomOther;
         // At 1x there is no step to keep: leave KEEP ZOOM out of the cycle until a step is chosen.
         do {
-            *v = (*v + 1) % PD_AUTO_ZOOM_SCENES;
+            *v = (*v + cycleDir + PD_AUTO_ZOOM_SCENES) % PD_AUTO_ZOOM_SCENES;
         } while (ui->settings->zoom <= 0 && *v == PD_AUTO_ZOOM_KEEP);
         ui->action = PD_ACTION_SETTINGS_CHANGED;
     } else if (id >= HIT_SETTING + SETTING_FRONT && id < HIT_SETTING + SETTING_FRONT_END) {
@@ -1108,6 +1109,30 @@ bool pd_ui_settings_control(struct pd_ui* ui, int dy, bool accept) {
     return true;
 }
 
+bool pd_ui_settings_adjust(struct pd_ui* ui, int dx) {
+    if (!dx || !ui->settingsPage || ui->overlay != PD_OVERLAY_NONE || !ui_settings_adjustable(ui)) return false;
+    const int id = ui->settingsNavId;
+    if (id == HIT_SETTING + SETTING_HUD) {
+        ui->settings->hud = !ui->settings->hud;
+        ui->action = PD_ACTION_SETTINGS_CHANGED;
+        return true;
+    }
+    cycleDir = dx < 0 ? -1 : 1;
+    pd_ui_settings_control(ui, 0, true);
+    cycleDir = 1;
+    if (ui->overlay != PD_OVERLAY_NONE) {
+        int at = 0;
+        const int count = ui_pick_measure(ui, &at), to = at + (dx < 0 ? -1 : 1);
+        if (to >= 0 && to < count) act(ui, HIT_OPTION + to);
+        ui->overlay = PD_OVERLAY_NONE;
+        return true;
+    }
+    if (ui->action != PD_ACTION_SETTINGS_CHANGED && ui->action != PD_ACTION_BUILTIN_CHEAT &&
+        ui->action != PD_ACTION_RA_POPUPS && ui->action != PD_ACTION_SETTINGS_SCOPE)
+        ui->action = PD_ACTION_NONE;
+    return true;
+}
+
 /* A BUTTON row: the next button (X, Y, L2, R2, L3; the HUD's also NONE). A button another action already uses goes to
  * this one's old button, so no two actions ever share one; the HUD's NONE can't be handed to the other two. */
 static void cycle_button(struct pd_ui* ui, int row) {
@@ -1116,7 +1141,7 @@ static void cycle_button(struct pd_ui* ui, int row) {
     int* all[3] = {&s->quickBtn, &s->companionBtn, &s->hudBtn};
     int old = *mine;
     for (int step = 1; step <= PD_BUTTONS; step++) {
-        int next = (old + step) % PD_BUTTONS;
+        int next = (old + step * cycleDir + step * PD_BUTTONS) % PD_BUTTONS;
         if (next == PD_BTN_NONE && mine != &s->hudBtn) continue;
         if (ui->menuButtonKept && mine != &s->companionBtn && next == s->companionBtn) continue;
         if (ui->fewButtons && (next == PD_BTN_L2 || next == PD_BTN_R2 || (next == PD_BTN_L3 && mine != &s->quickBtn))) continue;

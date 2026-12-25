@@ -917,6 +917,7 @@ enum pd_map_input {
 enum pd_map_input pd_ui_map_control(int* action, int count, int dx, int dy, bool accept, bool back, bool places);
 int pd_ui_list_step(int selected, int count, int step);
 bool pd_ui_settings_control(struct pd_ui*, int dy, bool accept);
+bool pd_ui_settings_adjust(struct pd_ui*, int dx);
 
 // The HUD minimap's AREA map (HudAreaMap): the player's floor a quarter size (a metatile [cell] pixels), where the MAP
 // tab would show the AREA map now, the player at (playerX, playerY) of it, MAP ITEMS' markers (none while it's off) and

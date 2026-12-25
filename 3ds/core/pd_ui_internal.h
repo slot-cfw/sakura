@@ -28,6 +28,8 @@ extern int ui_bar_height;
 extern const struct pd_game* ui_game;
 bool ui_sakura(const struct pd_host_info* host);
 bool ui_settings_step(struct pd_ui* ui, int dir);
+bool ui_settings_adjustable(const struct pd_ui* ui);
+int ui_pick_measure(struct pd_ui* ui, int* current);
 bool ui_bag_step(struct pd_ui* ui, int dir);
 bool ui_dex_step(struct pd_ui* ui, int dir);
 bool ui_summary_step(struct pd_ui* ui, int dir);
