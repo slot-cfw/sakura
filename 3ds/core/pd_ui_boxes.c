@@ -3,6 +3,7 @@
 // wallpaper. A box Pokémon's summary has the PC's button: WITHDRAW, or SWAP with six in the party; a party one's DEPOSIT.
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 #include "pd_boxes.h"
 #include "pd_tr.h"
@@ -282,8 +283,8 @@ void ui_boxes_overlay(struct pd_ui* ui, struct pd_canvas* c) {
     const struct pd_boxes* b = ui->boxes;
     if (!b) return;
     int cols = 3, rows = (b->boxCount + cols - 1) / cols, x = MARGIN, w = c->w - 2 * MARGIN;
-    const bool big = ui_bar_height && c->w >= 320;
-    int rowH = big ? sk_size().line : 20, top = 22, y = (c->h - rows * rowH - top - 16) / 2;
+    if (sk_box_list(ui, c, b)) return;
+    int rowH = 20, top = 22, y = (c->h - rows * rowH - top - 16) / 2;
     if (y < 2) y = 2;
     int f = pd_list_box(c, x, y, w, rows * rowH + top + 12);
     pd_text(c, x + f + 6, y + f, ui->boxDepositing ? pd_tr("Deposit in which BOX?") : pd_tr("BOXES"), PD_LABEL, PD_LABEL_SHADOW);
@@ -291,7 +292,6 @@ void ui_boxes_overlay(struct pd_ui* ui, struct pd_canvas* c) {
     for (int i = 0; i < b->boxCount; i++) {
         int cx = gx + (i % cols) * gw, cy = gy + (i / cols) * rowH;
         bool on = i == b->shown;
-        if (on && big) ui->startId = HIT_BOX_PICK + i;
         if (on || ui->pressedId == HIT_BOX_PICK + i) pd_fill(c, cx, cy, gw - 2, rowH - 1, PD_ROW_SELECTED);
         char text[40];
         snprintf(text, sizeof(text), "%s %d/30", b->names[i], b->count[i]);
@@ -307,7 +307,8 @@ bool ui_boxes_act(struct pd_ui* ui, int id, const struct pd_snapshot* s) {
         if (id < HIT_BOX_PICK || id >= HIT_BOX_PICK + PD_MAX_BOXES) return false;
         int box = id - HIT_BOX_PICK;
         ui->overlay = PD_OVERLAY_NONE;
-        if (ui->boxDepositing) {
+        if (ui->boxPlacing) ui->boxShown = box;
+        else if (ui->boxDepositing) {
             ui->boxDepositing = false;
             ui->boxTarget = box;
             ui->boxPartySlot = ui->summarySlot;
@@ -320,6 +321,11 @@ bool ui_boxes_act(struct pd_ui* ui, int id, const struct pd_snapshot* s) {
     }
     // A party Pokémon's DEPOSIT, from the PARTY tab's summary.
     if (ui->tab == PD_TAB_PARTY) {
+        if (ui->boxPlacing && sk_box_place_act(ui, id)) return true;
+        if (id == HIT_SUMMARY_PC && ui->monPage) {
+            sk_box_ask(ui);
+            return true;
+        }
         if (id == HIT_SUMMARY_PC) {
             ui->boxDepositing = true;
             ui->overlay = PD_OVERLAY_PICK_BOX;

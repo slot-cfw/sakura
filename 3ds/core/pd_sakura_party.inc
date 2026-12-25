@@ -435,10 +435,9 @@ static void sk_mon_go(struct pd_ui* ui, int at) {
 }
 
 bool ui_mon_step(struct pd_ui* ui, int dir) {
-    const int n = skMon.pageCount + skMon.actionCount;
-    if (*ui->boxMessage || !n) return false;
+    if (*ui->boxMessage || !skMon.next) return false;
     ui->barFocus = false;
-    sk_mon_go(ui, (sk_mon_at(ui) + n + dir) % n);
+    ui_press(ui, dir > 0 ? skMon.next : skMon.prev);
     return true;
 }
 

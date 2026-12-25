@@ -1,5 +1,5 @@
 static struct {
-    bool withdraw;
+    bool withdraw, room;
 } skBox;
 
 static void sk_box_icon(struct pd_canvas* c, const struct pd_game* g, const struct pd_mon* m, int x, int y, int w, int h) {
@@ -40,11 +40,74 @@ static bool sk_box_mon(struct pd_ui* ui, struct pd_canvas* c, const struct pd_ga
     return true;
 }
 
+static const char* sk_box_name(const struct pd_boxes* b, int box, char* buf, size_t len) {
+    static const char* const WORDS[] = { "BOX", "BOITE", "BOÎTE", "CAJA" };
+    for (int i = 0; i < 4; i++) {
+        char whole[24];
+        snprintf(whole, sizeof whole, "%s%d", WORDS[i], box + 1);
+        if (strcasecmp(b->names[box], whole)) continue;
+        snprintf(buf, len, "%.*s %d", (int) strlen(WORDS[i]), b->names[box], box + 1);
+        return buf;
+    }
+    return b->names[box];
+}
+
+static void sk_box_head(struct pd_ui* ui, struct pd_canvas* c, const struct pd_boxes* b, int cursor) {
+    const struct sk_size z = sk_size();
+    const int x = MARGIN, w = c->w - 2 * MARGIN, aw = z.corner + 12, nx = x + aw + z.gap, nw = w - 2 * (aw + z.gap);
+    char text[48], name[32];
+    sk_chip(ui, c, x, CONTENT_Y, aw, z.strip, "", false, cursor == 1, HIT_BOX_PREV);
+    pd_triangle(c, x + aw / 2 - 3, CONTENT_Y + z.strip / 2 - 6, 6, PD_LEFT, pd_chip_text(ui->pressedId == HIT_BOX_PREV));
+    sk_chip(ui, c, x + w - aw, CONTENT_Y, aw, z.strip, "", false, cursor == 3, HIT_BOX_NEXT);
+    pd_triangle(c, x + w - aw / 2 - 3, CONTENT_Y + z.strip / 2 - 6, 6, PD_RIGHT, pd_chip_text(ui->pressedId == HIT_BOX_NEXT));
+    sk_chip(ui, c, nx, CONTENT_Y, nw, z.strip, "", false, cursor == 2, HIT_BOX_NAME);
+    snprintf(text, sizeof text, "%s   %d / %d", sk_box_name(b, b->shown, name, sizeof name), b->count[b->shown], PD_BOX_SLOTS);
+    const bool named = ui->pressedId == HIT_BOX_NAME;
+    sk_text_mid(c, nx + 6, CONTENT_Y, nw - 12, z.strip, text, pd_chip_text(named), pd_chip_shadow(named), z.title);
+}
+
+static void sk_box_cells(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_boxes* b, int at, bool focused,
+                         const struct pd_mon* incoming) {
+    const struct sk_size z = sk_size();
+    const int x = MARGIN, w = c->w - 2 * MARGIN, y = CONTENT_Y + z.strip + z.gap, h = c->h - z.strip - z.gap - y;
+    const int f = pd_list_box(c, x, y, w, h), rows = PD_BOX_SLOTS / PD_BOX_COLUMNS, iw = w - 2 * f, ih = h - 2 * f;
+    for (int i = 0; i < PD_BOX_SLOTS; i++) {
+        const int col = i % PD_BOX_COLUMNS, row = i / PD_BOX_COLUMNS, id = HIT_BOX_SLOT + i;
+        const int cx = x + f + col * iw / PD_BOX_COLUMNS, cw = x + f + (col + 1) * iw / PD_BOX_COLUMNS - cx;
+        const int cy = y + f + row * ih / rows, ch = y + f + (row + 1) * ih / rows - cy;
+        const bool pressed = !incoming && ui->pressedId == id;
+        if (i == at || pressed) {
+            const int bw = ch + 10 < cw ? ch + 10 : cw, bx = cx + (cw - bw) / 2;
+            pd_round_rect(c, bx, cy, bw, ch, 3, (pressed || focused) && pd_style ? pd_style->tabOpen.low : PD_ROW_SELECTED);
+        }
+        if (b->has[i]) sk_box_icon(c, g, &b->mons[i], cx, cy, cw, ch);
+        else if (incoming && i == at) sk_box_icon(c, g, incoming, cx, cy, cw, ch);
+        else pd_fill(c, cx + cw / 2 - 2, cy + ch / 2 - 2, 4, 4, i == at ? PD_MUTED : PD_DIVIDER);
+        if (!incoming) ui_add_hit(ui, cx, cy, cw, ch, id);
+    }
+}
+
+static int sk_box_action(struct pd_ui* ui, struct pd_canvas* c, int right, const char* label, bool cursor, int id) {
+    const struct sk_size z = sk_size();
+    const int bw = pd_text_sized_width(label, z.num, 8) + 20;
+    sk_chip(ui, c, right - bw, c->h - z.strip + 2, bw, z.strip - 4, label, false, cursor, id);
+    return right - bw - z.gap;
+}
+
+static void sk_box_who(struct pd_canvas* c, const struct pd_mon* m, int right) {
+    const struct sk_size z = sk_size();
+    const int x = MARGIN, y = c->h - z.strip;
+    char text[16] = "", name[32];
+    if (!m->egg) snprintf(text, sizeof text, "Lv %d", m->level);
+    const int lw = pd_text_sized_width(text, 8, 8), room = right - x - 24 - lw;
+    const char* const who = shown_name(m, name, sizeof name);
+    sk_text(c, x + 12, y, z.strip, room, who, PD_LABEL, PD_LABEL_SHADOW, z.title);
+    sk_text(c, x + 22 + sk_text_width(who, z.title, room), y, z.strip, lw, text, PD_MUTED, PD_MUTED_SHADOW, 8);
+}
+
 static bool sk_boxes(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_boxes* b) {
     if (!sk_fits(c)) return false;
     const struct sk_size z = sk_size();
-    const int x = MARGIN, w = c->w - 2 * MARGIN, aw = z.corner + 12, y = CONTENT_Y + z.strip + z.gap, barY = c->h - z.strip;
-    char text[48], name[32];
     ui->boxGrid = true;
     sk_enter_page(ui, 0);
     ui->boxSlot = ui->boxCursor;
@@ -52,51 +115,114 @@ static bool sk_boxes(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
     skBox.withdraw = m && ui->boxMoves && ui->boxShown == b->shown;
     if (ui->pageStrip == 4 && !skBox.withdraw) ui->pageStrip = 0;
     const int cursor = ui->barFocus ? 0 : ui->pageStrip;
+    sk_box_head(ui, c, b, cursor);
+    sk_box_cells(ui, c, g, b, ui->boxCursor, !ui->barFocus && !ui->pageStrip, NULL);
+    pd_list_box(c, MARGIN, c->h - z.strip, c->w - 2 * MARGIN, z.strip);
+    int right = c->w - MARGIN - 2;
+    if (skBox.withdraw) right = sk_box_action(ui, c, right, pd_tr("WITHDRAW"), cursor == 4, HIT_SUMMARY_PC);
+    if (m) sk_box_who(c, m, right - 6);
+    else sk_text(c, MARGIN + 12, c->h - z.strip, z.strip, right - MARGIN - 18, pd_tr("EMPTY"), PD_MUTED, PD_MUTED_SHADOW, z.num);
+    return true;
+}
 
-    sk_chip(ui, c, x, CONTENT_Y, aw, z.strip, "", false, cursor == 1, HIT_BOX_PREV);
-    pd_triangle(c, x + aw / 2 - 3, CONTENT_Y + z.strip / 2 - 6, 6, PD_LEFT, pd_chip_text(ui->pressedId == HIT_BOX_PREV));
-    sk_chip(ui, c, x + w - aw, CONTENT_Y, aw, z.strip, "", false, cursor == 3, HIT_BOX_NEXT);
-    pd_triangle(c, x + w - aw / 2 - 3, CONTENT_Y + z.strip / 2 - 6, 6, PD_RIGHT, pd_chip_text(ui->pressedId == HIT_BOX_NEXT));
-    const int nx = x + aw + z.gap, nw = w - 2 * (aw + z.gap);
-    sk_chip(ui, c, nx, CONTENT_Y, nw, z.strip, "", false, cursor == 2, HIT_BOX_NAME);
-    snprintf(text, sizeof text, "%s   %d / %d", b->names[b->shown], b->count[b->shown], PD_BOX_SLOTS);
-    const bool named = ui->pressedId == HIT_BOX_NAME;
-    sk_text_mid(c, nx + 6, CONTENT_Y, nw - 12, z.strip, text, pd_chip_text(named), pd_chip_shadow(named), z.title);
+static int sk_box_free(const struct pd_boxes* b) {
+    for (int i = 0; i < PD_BOX_SLOTS; i++)
+        if (!b->has[i]) return i;
+    return -1;
+}
 
-    const int h = barY - z.gap - y, f = pd_list_box(c, x, y, w, h), rows = PD_BOX_SLOTS / PD_BOX_COLUMNS, iw = w - 2 * f, ih = h - 2 * f;
-    for (int i = 0; i < PD_BOX_SLOTS; i++) {
-        const int col = i % PD_BOX_COLUMNS, row = i / PD_BOX_COLUMNS, id = HIT_BOX_SLOT + i;
-        const int cx = x + f + col * iw / PD_BOX_COLUMNS, cw = x + f + (col + 1) * iw / PD_BOX_COLUMNS - cx;
-        const int cy = y + f + row * ih / rows, ch = y + f + (row + 1) * ih / rows - cy;
-        const bool pressed = ui->pressedId == id;
-        if (i == ui->boxCursor || pressed) {
-            const int bw = ch + 10 < cw ? ch + 10 : cw, bx = cx + (cw - bw) / 2;
-            const bool focused = pressed || (!ui->barFocus && !ui->pageStrip);
-            pd_round_rect(c, bx, cy, bw, ch, 3, focused && pd_style ? pd_style->tabOpen.low : PD_ROW_SELECTED);
-        }
-        if (b->has[i]) sk_box_icon(c, g, &b->mons[i], cx, cy, cw, ch);
-        else pd_fill(c, cx + cw / 2 - 2, cy + ch / 2 - 2, 4, 4, i == ui->boxCursor ? PD_MUTED : PD_DIVIDER);
-        ui_add_hit(ui, cx, cy, cw, ch, id);
+bool ui_box_place(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_mon* m) {
+    const struct pd_boxes* b = ui->boxes;
+    if (!sk_fits(c) || !ui->boxDepositing || !b || !b->ok || !b->boxCount) return false;
+    const struct sk_size z = sk_size();
+    const int at = b->shown == ui->boxShown ? sk_box_free(b) : -1;
+    ui->boxPlacing = true;
+    skBox.room = at >= 0;
+    sk_enter_page(ui, 2);
+    sk_box_head(ui, c, b, 0);
+    sk_box_cells(ui, c, g, b, at, !ui->barFocus, m);
+    pd_list_box(c, MARGIN, c->h - z.strip, c->w - 2 * MARGIN, z.strip);
+    int right = c->w - MARGIN - 2;
+    if (at >= 0) right = sk_box_action(ui, c, right, pd_tr("DEPOSIT"), !ui->barFocus, HIT_SUMMARY_PC);
+    right = sk_box_action(ui, c, right, pd_tr("CANCEL"), false, HIT_BOX_CANCEL);
+    sk_box_who(c, m, right - 6);
+    return true;
+}
+
+static void sk_box_ask(struct pd_ui* ui) {
+    const struct pd_boxes* b = ui->boxes;
+    ui->boxDepositing = true;
+    for (int i = 0; b->ok && i < b->boxCount; i++) {
+        const int box = (ui->boxShown + i) % b->boxCount;
+        if (b->count[box] >= PD_BOX_SLOTS) continue;
+        ui->boxShown = box;
+        break;
     }
+}
 
-    const int bf = pd_list_box(c, x, barY, w, z.strip);
-    int right = x + w - 10;
-    if (skBox.withdraw) {
-        const char* const label = pd_tr("WITHDRAW");
-        const int bw = pd_text_sized_width(label, z.num, 8) + 20;
-        sk_chip(ui, c, x + w - bf - bw, barY + bf, bw, z.strip - 2 * bf, label, false, cursor == 4, HIT_SUMMARY_PC);
-        right = x + w - bf - bw - 8;
-    }
-    if (!m) {
-        sk_text(c, x + 12, barY, z.strip, right - x - 12, pd_tr("EMPTY"), PD_MUTED, PD_MUTED_SHADOW, z.num);
+static bool sk_box_place_act(struct pd_ui* ui, int id) {
+    const int n = ui->boxes->boxCount;
+    switch (id) {
+    case HIT_BOX_PREV:
+    case HIT_BOX_NEXT:
+        ui->boxShown = (ui->boxShown + (id == HIT_BOX_NEXT ? 1 : n - 1)) % n;
         return true;
+    case HIT_BOX_NAME:
+        ui->overlay = PD_OVERLAY_PICK_BOX;
+        return true;
+    case HIT_BOX_CANCEL:
+        ui->boxDepositing = false;
+        return true;
+    case HIT_SUMMARY_PC:
+        if (!skBox.room || ui->summarySlot < 0) return true;
+        ui->boxTarget = ui->boxShown;
+        ui->boxPartySlot = ui->summarySlot;
+        ui->action = PD_ACTION_BOX_DEPOSIT;
+        return true;
+    default: return false;
     }
-    if (!m->egg) snprintf(text, sizeof text, "Lv %d", m->level);
-    else *text = 0;
-    const int lw = pd_text_sized_width(text, 8, 8), room = right - x - 24 - lw;
-    const char* const who = shown_name(m, name, sizeof name);
-    sk_text(c, x + 12, barY, z.strip, room, who, PD_LABEL, PD_LABEL_SHADOW, z.title);
-    sk_text(c, x + 22 + sk_text_width(who, z.title, room), barY, z.strip, lw, text, PD_MUTED, PD_MUTED_SHADOW, 8);
+}
+
+bool pd_ui_place_control(struct pd_ui* ui, int dx, bool accept, bool select) {
+    if (accept || select || dx) ui_press(ui, accept ? HIT_SUMMARY_PC : select ? HIT_BOX_NAME : dx > 0 ? HIT_BOX_NEXT : HIT_BOX_PREV);
+    return true;
+}
+
+static bool sk_box_list(struct pd_ui* ui, struct pd_canvas* c, const struct pd_boxes* b) {
+    if (!sk_fits(c)) return false;
+    const struct sk_size z = sk_size();
+    const int w = c->w - 2 * MARGIN, y = CONTENT_Y + z.strip + z.gap, h = c->h - CONTENT_Y - y;
+    pd_fill(c, 0, 0, c->w, c->h, pd_style ? pd_style->well : pd_backdrop_colors[0]);
+    sk_chip(ui, c, MARGIN, CONTENT_Y, w, z.strip, "", false, false, HIT_NO);
+    const bool back = ui->pressedId == HIT_NO;
+    pd_triangle(c, MARGIN + 9, CONTENT_Y + z.strip / 2 - 6, 6, PD_LEFT, pd_chip_text(back));
+    sk_text(c, MARGIN + 24, CONTENT_Y, z.strip, w - 34, pd_tr("BOXES"), pd_chip_text(back), pd_chip_shadow(back), z.title);
+    const int f = pd_list_box(c, MARGIN, y, w, h), ix = MARGIN + f, iy = y + f, ih = h - 2 * f, total = b->boxCount * z.line;
+    const int iw = w - 2 * f - (total > ih ? 10 : 0), at = ui->focusId - HIT_BOX_PICK;
+    static int seen = -1;
+    if (!ui->boxListOpen) ui->placesScroll = ui_scroll_to(0, ui->boxShown * z.line, z.line, ih);
+    else if (ui->focusId != seen && at >= 0 && at < b->boxCount) ui->placesScroll = ui_scroll_to(ui->placesScroll, at * z.line, z.line, ih);
+    ui->boxListOpen = true;
+    seen = ui->focusId;
+    ui->placesScroll = ui_clamp_scroll(ui->placesScroll, total, ih);
+    ui->startId = HIT_BOX_PICK + ui->boxShown;
+    ui_add_scroll_hit(ui, ix, iy, iw, ih, HIT_SCRIM);
+    pd_clip(c, ix, iy, iw, ih);
+    for (int i = ui->placesScroll / z.line; i < b->boxCount; i++) {
+        const int ry = iy + i * z.line - ui->placesScroll, top = ry < iy ? iy : ry;
+        const int bottom = ry + z.line > iy + ih ? iy + ih : ry + z.line, id = HIT_BOX_PICK + i;
+        if (ry >= iy + ih) break;
+        char text[16], name[32];
+        const bool pressed = ui->pressedId == id;
+        const struct sk_ink ink = sk_row_face(c, ix, ry, iw, z.line, i == ui->boxShown || pressed, i == ui->boxShown || pressed);
+        snprintf(text, sizeof text, "%d / %d", b->count[i], PD_BOX_SLOTS);
+        const int nw = pd_text_sized_width(text, z.num, 8);
+        sk_text(c, ix + 12, ry, z.line, iw - 36 - nw, sk_box_name(b, i, name, sizeof name), ink.text, ink.shadow, z.title);
+        sk_text_right(c, ix + iw - 12, ry, z.line, nw, text, ink.muted, ink.mutedShadow, z.num);
+        ui_add_scroll_hit(ui, ix, top, iw, bottom - top, id);
+    }
+    pd_unclip(c);
+    ui_list_rail(ui, c, MARGIN + w - f, iy, ih, ui->placesScroll, total);
     return true;
 }
 

@@ -34,6 +34,7 @@ bool ui_bag_step(struct pd_ui* ui, int dir);
 bool ui_dex_step(struct pd_ui* ui, int dir);
 bool ui_party_cards(struct pd_ui*, struct pd_canvas*, const struct pd_game*, const struct pd_snapshot*);
 bool ui_mon_page(struct pd_ui*, struct pd_canvas*, const struct pd_game*, const struct pd_mon*, int prev, int next);
+bool ui_box_place(struct pd_ui*, struct pd_canvas*, const struct pd_game*, const struct pd_mon*);
 void ui_mon_page_open(struct pd_ui*, int page);
 bool ui_mon_step(struct pd_ui*, int dir);
 bool ui_map_step(struct pd_ui*);

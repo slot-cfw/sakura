@@ -175,7 +175,7 @@ static void start(int w, int h, enum pd_tab tab, bool dark) {
     memset(&boxes, 0, sizeof boxes);
     boxes.ok = true;
     boxes.boxCount = 14;
-    for (int i = 0; i < 14; i++) snprintf(boxes.names[i], sizeof boxes.names[i], "BOX %d", i + 1);
+    for (int i = 0; i < 14; i++) snprintf(boxes.names[i], sizeof boxes.names[i], i == 4 ? "ROCKS5" : i == 5 ? "BOX9" : i == 6 ? "Box7" : "BOX%d", i + 1);
     static const char* const BOXED[] = { "POOCHYENA", "WAILORD", "DIGLETT", "RAYQUAZA", "WURMPLE", "MAGNEMITE", "LUDICOLO", "CATERPIE", "STEELIX", "MARILL" };
     for (int i = 0; i < 10; i++) {
         const int at = i < 7 ? i : i * 3;
@@ -339,6 +339,12 @@ static bool page(int dx, int dy, bool a, bool select) {
     return kept;
 }
 
+static bool place(int dx, bool a, bool select) {
+    const bool kept = pd_ui_place_control(&ui, dx, a, select);
+    draw();
+    return kept;
+}
+
 static bool box(int dx, int dy, bool a, bool select) {
     const bool kept = pd_ui_boxes_control(&ui, dx, dy, a, select);
     draw();
@@ -378,6 +384,10 @@ static void test_party(int w, int h, bool dark) {
     assert(!ui.summarySwitching && ui.monPage);
     tap(HIT_SUMMARY_PAGE + 1);
     assert(ui.summaryStats && !ui.pageStrip);
+    assert(pd_ui_top_tab(&ui, 1) && ui.summarySlot == 2 && ui.summaryStats);
+    draw();
+    assert(pd_ui_top_tab(&ui, -1) && ui.summarySlot == 1 && ui.summaryStats);
+    draw();
     assert(page(0, 0, false, true) && ui.summarySlot == 2);
     shot("mon-long");
     tap(HIT_SUMMARY_MON + 1);
@@ -387,11 +397,56 @@ static void test_party(int w, int h, bool dark) {
     shot("mon-egg");
     assert(page(0, -1, false, false) && ui.summarySlot == 4);
     tap(HIT_SUMMARY_PC);
-    assert(ui.overlay == PD_OVERLAY_PICK_BOX && hit(HIT_BOX_PICK)->h >= 28 && ui.startId == HIT_BOX_PICK);
-    shot("box-pick");
-    assert(pd_ui_back(&ui));
+    assert(ui.boxPlacing && ui.overlay == PD_OVERLAY_NONE && ui.action == PD_ACTION_NONE && !hit(HIT_BOX_SLOT));
+    shot("place");
+    assert(place(1, false, false) && ui.boxShown == 1);
+    boxes.shown = 1;
+    memset(boxes.has, 1, sizeof boxes.has);
+    boxes.count[1] = PD_BOX_SLOTS;
+    for (int i = 0; i < PD_BOX_SLOTS; i++) boxes.mons[i] = mon("MARILL", "MARILL", 9, 9, 9);
     draw();
-    tap(HIT_BACK);
+    assert(!hit(HIT_SUMMARY_PC) && place(0, true, false) && ui.action == PD_ACTION_NONE);
+    shot("place-full");
+    assert(pd_ui_back(&ui) && ui.summarySlot == 4);
+    draw();
+    assert(ui.monPage && !ui.boxPlacing);
+    tap(HIT_SUMMARY_PC);
+    assert(ui.boxPlacing && ui.boxShown == 2);
+    boxes.shown = 2;
+    memset(boxes.has, 0, sizeof boxes.has);
+    draw();
+    assert(place(0, false, true) && ui.overlay == PD_OVERLAY_PICK_BOX && hit(HIT_BOX_PICK)->h >= 28 && ui.startId == HIT_BOX_PICK + 2);
+    shot("box-pick");
+    tap(HIT_NO);
+    assert(ui.overlay == PD_OVERLAY_NONE && ui.boxPlacing && ui.boxShown == 2);
+    ui.boxShown = 13;
+    assert(place(0, false, true) && hit(HIT_BOX_PICK + 13) && !hit(HIT_BOX_PICK) && ui.placesScroll > 0);
+    assert(hit(HIT_BOX_PICK + 13)->w > w * 9 / 10 && hit(HIT_BOX_PICK + 13)->h >= 28);
+    shot("box-pick-end");
+    const struct pd_hit* row = hit(HIT_BOX_PICK + 12);
+    const int rowY = row->y + row->h / 2, was = ui.placesScroll;
+    pd_ui_touch(&ui, 60, rowY - 60, true);
+    pd_ui_touch(&ui, 60, rowY - 30, true);
+    pd_ui_touch(&ui, 60, rowY, true);
+    pd_ui_touch(&ui, 60, rowY, false);
+    draw();
+    assert(ui.placesScroll < was && ui.overlay == PD_OVERLAY_PICK_BOX && ui.boxShown == 13);
+    ui.focusId = HIT_BOX_PICK + 7;
+    draw();
+    tap(HIT_BOX_PICK + 7);
+    ui.focusId = -1;
+    assert(ui.boxPlacing && ui.boxShown == 7);
+    boxes.shown = 7;
+    draw();
+    assert(pd_ui_top_tab(&ui, -1) && ui.boxShown == 6 && pd_ui_top_tab(&ui, 1));
+    draw();
+    assert(place(0, true, false) && ui.action == PD_ACTION_BOX_DEPOSIT && ui.boxTarget == 7 && ui.boxPartySlot == 4 && ui.boxPlacing);
+    snprintf(ui.boxMessage, sizeof ui.boxMessage, "Not now.");
+    draw();
+    assert(ui.monPage && page(0, 0, true, false) && !*ui.boxMessage && ui.boxPlacing);
+    ui.action = PD_ACTION_NONE;
+    ui.summarySlot = -1;
+    assert(place(0, true, false) && ui.action == PD_ACTION_NONE && !ui.boxDepositing && hit(HIT_SLOT));
     assert(ui.summarySlot < 0);
     snprintf(ui.boxMessage, sizeof ui.boxMessage, "It was stored.");
     draw();
@@ -417,6 +472,10 @@ static void test_boxes(int w, int h, bool dark) {
     shot("boxes-shiny");
     assert(box(0, 0, true, false) && ui.boxSummary == 3 && ui.monPage);
     shot("box-mon");
+    assert(pd_ui_top_tab(&ui, -1) && ui.boxSummary == 2);
+    draw();
+    assert(pd_ui_top_tab(&ui, 1) && ui.boxSummary == 3);
+    draw();
     assert(page(0, 0, false, true) && ui.boxSummary == 4 && page(0, 0, true, false) && ui.summaryMove == 0);
     assert(pd_ui_back(&ui) && ui.boxSummary == 4 && ui.summaryMove < 0 && pd_ui_back(&ui));
     draw();

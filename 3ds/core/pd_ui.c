@@ -485,7 +485,9 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
     ui_bar_height = !ui_sakura(host) ? 0 : c->h >= 300 ? 40 : c->h >= 240 ? 28 : 0;
     ui->hitCount = 0;
     ui->startId = -1;
-    ui->monPage = ui->boxGrid = ui->mapSide = false;
+    ui->monPage = ui->boxGrid = ui->boxPlacing = ui->mapSide = false;
+    if (ui->tab != PD_TAB_PARTY || ui->summarySlot < 0) ui->boxDepositing = false;
+    if (ui->overlay != PD_OVERLAY_PICK_BOX) ui->boxListOpen = false;
     ui->drawn = s;
     ui->drawnGame = g;
     ui->hostHasStates = host && host->hasStates;
@@ -611,7 +613,7 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
 
 // The list a drag scrolls right now.
 static int* scroll_target(struct pd_ui* ui) {
-    if (ui->overlay == PD_OVERLAY_PLACES || ui->overlay == PD_OVERLAY_FLY) return &ui->placesScroll;
+    if (ui->overlay == PD_OVERLAY_PLACES || ui->overlay == PD_OVERLAY_FLY || ui->boxListOpen) return &ui->placesScroll;
     if (ui->overlay == PD_OVERLAY_PICK_GAME || (ui->overlay == PD_OVERLAY_NONE && ui->pickerShown)) return &ui->pickerScroll;
     switch (ui->tab) {
     case PD_TAB_BAG: return &ui->bagScroll;
@@ -1385,7 +1387,9 @@ bool pd_ui_top_tab(struct pd_ui* ui, int dir) {
     case PD_TAB_BAG:
         return ui->bagGrid && ui_bag_step(ui, dir);
     case PD_TAB_DEX: return ui->dexSplit && ui_dex_step(ui, dir);
-    case PD_TAB_PARTY: return ui->monPage ? ui_mon_step(ui, dir) : ui_summary_step(ui, dir);
+    case PD_TAB_PARTY:
+        if (ui->boxPlacing) return pd_ui_place_control(ui, dir, false, false);
+        return ui->monPage ? ui_mon_step(ui, dir) : ui_summary_step(ui, dir);
     case PD_TAB_MAP: return ui->mapSide && ui_map_step(ui);
     case PD_TAB_SETTINGS: return ui_settings_step(ui, dir);
     case PD_TAB_GUIDE:
@@ -1461,6 +1465,10 @@ bool pd_ui_back(struct pd_ui* ui) {
     }
     if (ui->boxSwapPick) {
         ui->boxSwapPick = false;
+        return true;
+    }
+    if (ui->boxPlacing) {
+        ui->boxDepositing = false;
         return true;
     }
     if (ui->tab == PD_TAB_BOXES && ui->boxSummary >= 0) {

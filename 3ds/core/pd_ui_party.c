@@ -1876,6 +1876,7 @@ void ui_party_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g
     }
     if (ui->summarySlot >= 0) {
         const int count = s->partyCount, at = ui->summarySlot;
+        if (!(host && host->canTake) && !*ui->boxMessage && ui_box_place(ui, c, g, &s->party[at])) return;
         if (!(host && host->canTake) && ui_mon_page(ui, c, g, &s->party[at], count > 1 ? HIT_SUMMARY_MON + (at + count - 1) % count : 0,
                                                     count > 1 ? HIT_SUMMARY_MON + (at + 1) % count : 0)) {
             if (*ui->boxMessage) ui_box_message(ui, c);

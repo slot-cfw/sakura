@@ -7443,7 +7443,7 @@ RETRO_API void retro_run(void) {
   // MISSIONS reads while it's open (a story line runs the game's own code on the side: not every frame).
   if (missionsOk && ui.tab == PD_TAB_MISSIONS && (frames % 30 == 0 || !missionLog.valid))
     pd_missions_read(&missionLog, &game, pd_lr_read_memory, core);
-  if (boxesOk && (ui.tab == PD_TAB_BOXES || ui.overlay == PD_OVERLAY_PICK_BOX) &&
+  if (boxesOk && (ui.tab == PD_TAB_BOXES || ui.overlay == PD_OVERLAY_PICK_BOX || ui.boxDepositing) &&
       (frames % 30 == 0 || !boxes.boxCount || ui.boxShown != boxes.shown))
     pd_boxes_read(&boxes, &game, pd_lr_read_memory, core, ui.boxShown);
   companionWas = companion;
@@ -7601,6 +7601,8 @@ RETRO_API void retro_run(void) {
     const char *where = boxes.names[ask == PD_ACTION_BOX_DEPOSIT ? ui.boxTarget : boxes.shown];
     if (r != PD_BOX_DONE)
       snprintf(ui.boxMessage, sizeof ui.boxMessage, "%s", pd_box_outcome_text(r));
+    else if (ui_sakura(&host))
+      *ui.boxMessage = 0;
     else if (ask == PD_ACTION_BOX_WITHDRAW)
       snprintf(ui.boxMessage, sizeof ui.boxMessage, "%s joined the party. Save in the game to keep it.", boxName);
     else if (ask == PD_ACTION_BOX_SWAP)

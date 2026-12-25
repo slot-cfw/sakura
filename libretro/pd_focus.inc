@@ -46,9 +46,10 @@ static bool bag_browsing(const struct pd_ui *u) {
 }
 static bool page_cursor(const struct pd_ui *u) {
   return u->overlay == PD_OVERLAY_NONE && !u->itemPicking &&
-         ((u->tab == PD_TAB_BAG && u->bagGrid) || (u->tab == PD_TAB_DEX && u->dexSplit) || u->monPage || u->boxGrid);
+         ((u->tab == PD_TAB_BAG && u->bagGrid) || (u->tab == PD_TAB_DEX && u->dexSplit) || u->monPage || u->boxGrid || u->boxPlacing);
 }
 static bool page_control(struct pd_ui *u, int dx, int dy, bool accept, bool select) {
+  if (u->boxPlacing) return pd_ui_place_control(u, dx, accept, select);
   if (u->monPage) return pd_ui_mon_control(u, dx, dy, accept, select);
   if (u->boxGrid) return pd_ui_boxes_control(u, dx, dy, accept, select);
   return u->tab == PD_TAB_BAG ? pd_ui_bag_grid_control(u, dx, dy, accept, select)
@@ -304,7 +305,7 @@ static bool centre_in(const struct pd_hit *l, const struct pd_hit *t) {
 }
 /* The scroll of the list on screen (the draw clamps it to the list's length), NULL = none. */
 static int *list_scroll(struct pd_ui *u) {
-  if (u->overlay == PD_OVERLAY_PLACES)
+  if (u->overlay == PD_OVERLAY_PLACES || u->boxListOpen)
     return &u->placesScroll;
   if (u->overlay != PD_OVERLAY_NONE)
     return NULL;
