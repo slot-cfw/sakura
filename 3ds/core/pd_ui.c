@@ -1346,11 +1346,7 @@ bool pd_ui_top_tab(struct pd_ui* ui, int dir) {
     if (ui->overlay != PD_OVERLAY_NONE || ui->itemPicking) return false;
     switch (ui->tab) {
     case PD_TAB_BAG:
-        if (!ui->bagGrid || ui->bagTabCount < 3) return false;
-        ui->bagPocket = 1 + ring(ui->bagPocket - 1, ui->bagTabCount - 1, dir);
-        ui->bagScroll = 0;
-        if (ui->pageStrip) ui->pageStrip = ui->bagPocket + 1;
-        return true;
+        return ui->bagGrid && ui_bag_step(ui, dir);
     case PD_TAB_DEX: return ui->dexSplit && ui_dex_step(ui, dir);
     case PD_TAB_PARTY: return ui_summary_step(ui, dir);
     case PD_TAB_SETTINGS: return ui_settings_step(ui, dir);

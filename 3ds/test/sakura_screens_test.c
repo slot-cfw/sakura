@@ -193,9 +193,11 @@ static void test_dex(int w, int h, bool dark) {
     assert(pd_ui_back(&ui));
     draw();
     assert(ui.dexCursor == national("SCEPTILE") && !ui.dexOpen);
-    assert(dex(1, 0, false, false) && dex(1, 0, false, false) && ui.dexCursor == national("SCEPTILE"));
+    assert(dex(1, 0, false, false) && dex(1, 0, false, false) && ui.pageStrip == 5 && ui.dexCursor == national("SCEPTILE"));
+    assert(dex(-1, 0, false, false) && dex(0, 1, false, false) && !ui.pageStrip && ui.dexCursor == national("SCEPTILE"));
     assert(dex(0, 0, false, true));
     shot("dex-national");
+    assert(ui.dexCursor == national("SCEPTILE") && hit(HIT_DEX_ROW + ui.dexCursor) && hit(HIT_DEX_ROW + ui.dexCursor)->w < 300 && ui.dexScroll > 0);
     assert(dex(0, 0, false, true));
     while (dex(0, 1, false, false)) assert(hit(HIT_DEX_ROW + ui.dexCursor));
     while (!ui.pageStrip) assert(dex(0, -1, false, false));
@@ -265,13 +267,24 @@ static bool top(int dir) {
 
 static void test_top_tabs(void) {
     start(480, 320, PD_TAB_BAG, false);
-    assert(top(1) && ui.bagPocket == 2 && top(-1) && top(-1) && ui.bagPocket == 5 && top(1) && ui.bagPocket == 1);
-    ui.pageStrip = 2;
-    assert(top(1) && ui.pageStrip == 3 && ui.bagPocket == 2);
+    assert(top(1) && ui.bagPocket == 2 && top(-1) && ui.bagPocket == 1 && !ui.pageStrip);
+    ui.barFocus = true;
+    assert(top(-1) && ui.pageStrip == 7 && !ui.barFocus && ui.bagPocket == 1);
+    const struct pd_hit* sort = hit(HIT_BAG_SORT);
+    assert(pixels[sort->y * canvas.w + sort->x + sort->w / 2] == 0xFF7331);
+    shot("bag-sort");
+    assert(bag(0, 0, true, false) && ui.bagSort == 1 && ui.pageStrip == 7);
+    assert(top(-1) && ui.bagPocket == 5 && !ui.pageStrip && top(1) && top(1) && ui.bagPocket == 1 && !ui.pageStrip);
     ui.tab = PD_TAB_DEX;
     draw();
     const int first = ui.dexFilter;
-    assert(top(1) && ui.dexFilter != first && top(1) && top(1) && top(1) && ui.dexFilter == first);
+    assert(top(1) && ui.dexFilter != first && top(1) && top(1) && top(1) && ui.pageStrip == 5);
+    const struct pd_hit* region = hit(HIT_DEX_TOGGLE);
+    assert(pixels[region->y * canvas.w + region->x + region->w / 2] == 0xFF7331);
+    shot("dex-region");
+    const int which = ui.dexNational;
+    assert(dex(0, 0, true, false) && ui.dexNational != which && dex(0, 0, true, false));
+    assert(top(1) && ui.dexFilter == first && !ui.pageStrip && top(-1) && ui.pageStrip == 5 && top(1));
     tap(HIT_DEX_ROW + national("GROVYLE"));
     assert(top(1) && ui.dexPage == PD_DEX_MOVES && top(-1) && top(-1) && ui.dexPage == PD_DEX_AREA && top(1) && ui.dexPage == PD_DEX_INFO);
     ui.tab = PD_TAB_SETTINGS;

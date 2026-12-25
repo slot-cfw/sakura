@@ -6623,7 +6623,7 @@ RETRO_API void retro_run(void) {
     }
   }
   bool wasCompanion = companion;
-  if (down(companionBtn) && !hudFocus) {
+  if (down(companionBtn) && !hudFocus && !(companion && ui_sakura(&host) && (companionBtn == L2 || companionBtn == R2))) {
     companion = !companion;
     quickOpen = flyList = repelList = false;
     flyAsk = 0;
@@ -6934,7 +6934,7 @@ RETRO_API void retro_run(void) {
     bool closeMap = false;
     bool closeBar = false;
     const int topTab = !ui_sakura(&host) || backing || shoulder ? 0
-        : (down(R2) && R2 != companionBtn && R2 != quickBtn && R2 != hudBtn) - (down(L2) && L2 != companionBtn && L2 != quickBtn && L2 != hudBtn);
+        : down(R2) - down(L2);
     if (topTab && pd_ui_top_tab(&ui, topTab)) focusId = -1;
     const bool barHandled = (backing || !shoulder) &&
         bar_control(&ui, down(RIGHT) - down(LEFT), down(UP), down(A), backing, &closeBar);

@@ -118,3 +118,17 @@ bool pd_ui_bag_grid_control(struct pd_ui* ui, int dx, int dy, bool accept, bool 
     }
     return true;
 }
+
+bool ui_bag_step(struct pd_ui* ui, int dir) {
+    const int sort = ui->bagTabCount, at = ui->pageStrip == sort + 1 ? sort : ui->bagPocket;
+    if (sort < 2) return false;
+    const int next = 1 + (at - 1 + sort + dir) % sort;
+    ui->pageStrip = next == sort ? sort + 1 : 0;
+    if (next == sort) {
+        ui->barFocus = false;
+    } else if (next != ui->bagPocket) {
+        ui->bagPocket = next;
+        ui->bagScroll = 0;
+    }
+    return true;
+}

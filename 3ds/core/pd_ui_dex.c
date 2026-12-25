@@ -937,6 +937,7 @@ bool ui_dex_act(struct pd_ui* ui, int id) {
     if (id >= HIT_DEX_FILTER && id < HIT_DEX_FILTER+DEX_FILTERS) {
         ui->dexFilter=id-HIT_DEX_FILTER;
         ui->dexScroll=0;
+        ui->pageFollow = true;
         return true;
     }
     if (ui->handheldDex && ui->dexOpen && id >= HIT_DEX_PAGE && id <= HIT_DEX_CYCLE) {
@@ -955,6 +956,7 @@ bool ui_dex_act(struct pd_ui* ui, int id) {
         // Flip from what shows now (the save's default until something was picked).
         ui->dexNational = !lastNational;
         ui->dexScroll = 0;
+        ui->pageFollow = true;
         return true;
     }
     if (id == HIT_SPOIL_REVEAL && ui->dexOpen && ui->drawnGame) {

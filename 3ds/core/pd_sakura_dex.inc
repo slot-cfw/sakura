@@ -399,6 +399,7 @@ bool pd_ui_dex_split_control(struct pd_ui* ui, int dx, int dy, bool accept, bool
         }
         return true;
     }
+    if (dx > 0 && open == DEX_FILTERS - 1 && skDex.region) ui->pageStrip = DEX_FILTERS + 1;
     if (dx) return true;
     if (dy < 0 && (!lastCount || sk_dex_at(ui) == 0)) ui->pageStrip = open + 1;
     else if (dy > 0 && (!lastCount || sk_dex_at(ui) == lastCount - 1)) return false;
@@ -420,7 +421,13 @@ bool ui_dex_step(struct pd_ui* ui, int dir) {
     }
     for (int i = 0; i < DEX_FILTERS; i++)
         if (SK_FILTERS[i] == ui->dexFilter) at = i;
-    at = (at + DEX_FILTERS + dir) % DEX_FILTERS;
-    if (ui->pageStrip) ui->pageStrip = at + 1;
-    return ui_dex_act(ui, HIT_DEX_FILTER + SK_FILTERS[at]);
+    if (ui->pageStrip == DEX_FILTERS + 1) at = DEX_FILTERS;
+    const int stops = DEX_FILTERS + skDex.region;
+    at = (at + stops + dir) % stops;
+    ui->pageStrip = at == DEX_FILTERS ? DEX_FILTERS + 1 : 0;
+    if (at == DEX_FILTERS) {
+        ui->barFocus = false;
+        return true;
+    }
+    return SK_FILTERS[at] == ui->dexFilter || ui_dex_act(ui, HIT_DEX_FILTER + SK_FILTERS[at]);
 }
