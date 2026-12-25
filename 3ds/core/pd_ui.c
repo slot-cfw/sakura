@@ -1159,6 +1159,7 @@ bool pd_ui_touch(struct pd_ui* ui, int x, int y, bool down) {
             ui->touchLastY = y;
             ui->pressedId = id;
             if (id != HIT_MORE && !(id >= HIT_TAB && id < HIT_TAB + PD_TAB_COUNT)) ui->barFocus = false;
+            ui->pageStrip = 0;
             // A box Pokémon can be dragged onto another slot of the same box (a swap when it is taken).
             ui->boxDragFrom = ui->boxDragTo = -1;
             if (ui->tab == PD_TAB_BOXES && !ui->boxSummary && ui->boxMoves && id >= HIT_BOX_SLOT &&
@@ -1337,6 +1338,28 @@ void pd_ui_next_tab(struct pd_ui* ui, int dir) {
     ui->summarySlot = -1;
     ui->hiddenMenuCursor = -1;
     ui->moreOpened = false;
+}
+
+static int ring(int at, int count, int dir) { return (at + count + dir) % count; }
+
+bool pd_ui_top_tab(struct pd_ui* ui, int dir) {
+    if (ui->overlay != PD_OVERLAY_NONE || ui->itemPicking) return false;
+    switch (ui->tab) {
+    case PD_TAB_BAG:
+        if (!ui->bagGrid || ui->bagTabCount < 3) return false;
+        ui->bagPocket = 1 + ring(ui->bagPocket - 1, ui->bagTabCount - 1, dir);
+        ui->bagScroll = 0;
+        if (ui->pageStrip) ui->pageStrip = ui->bagPocket + 1;
+        return true;
+    case PD_TAB_DEX: return ui->dexSplit && ui_dex_step(ui, dir);
+    case PD_TAB_PARTY: return ui_summary_step(ui, dir);
+    case PD_TAB_SETTINGS: return ui_settings_step(ui, dir);
+    case PD_TAB_GUIDE:
+        return ui->guidePageCount > 1 && ui_guide_act(ui, HIT_GUIDE_PAGE + ring(ui->guidePage, ui->guidePageCount, dir));
+    case PD_TAB_BOXES:
+        return ui->boxSummary < 0 && !*ui->boxMessage && ui_boxes_act(ui, dir > 0 ? HIT_BOX_NEXT : HIT_BOX_PREV, ui->drawn);
+    default: return false;
+    }
 }
 
 void pd_ui_focus_move(struct pd_ui* ui, int direction) {

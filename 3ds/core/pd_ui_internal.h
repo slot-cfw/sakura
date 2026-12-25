@@ -27,6 +27,9 @@ extern int ui_bar_height;
 // The game pd_ui_draw is drawing (its names and types for the widgets that aren't handed it).
 extern const struct pd_game* ui_game;
 bool ui_sakura(const struct pd_host_info* host);
+bool ui_settings_step(struct pd_ui* ui, int dir);
+bool ui_dex_step(struct pd_ui* ui, int dir);
+bool ui_summary_step(struct pd_ui* ui, int dir);
 void ui_settings_tapped(struct pd_ui* ui, int id);
 
 enum {

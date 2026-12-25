@@ -945,6 +945,7 @@ void pd_ui_guide_control(struct pd_ui*, int dx, int dy, bool confirm);
 void pd_ui_guide_boss_note(char*, size_t, const char* place, int count, int ace, int best);
 void pd_ui_dex_view(struct pd_ui*,struct pd_canvas*,const struct pd_game*,const struct pd_snapshot*,int selected);
 void pd_ui_bag_cycle_sort(struct pd_ui*);
+bool pd_ui_top_tab(struct pd_ui*, int dir);
 bool pd_ui_bag_grid_control(struct pd_ui*, int dx, int dy, bool accept, bool sort);
 bool pd_ui_dex_split_control(struct pd_ui*, int dx, int dy, bool accept, bool select);
 // The tab bar's D-pad step: the key after / before `key` in `keys` (the tabs in the order they are drawn), the ends

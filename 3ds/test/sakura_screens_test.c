@@ -124,8 +124,8 @@ static void start(int w, int h, enum pd_tab tab, bool dark) {
 
 static void test_bag(int w, int h, bool dark) {
     start(w, h, PD_TAB_BAG, dark);
-    assert(ui.bagGrid && ui.bagRowCount == 16 && ui.bagTabCount == 6);
-    assert(hit(HIT_BAG_ROW)->h >= (h >= 300 ? 44 : 36) && hit(HIT_BAG_TAB)->h >= (h >= 300 ? 38 : 30));
+    assert(ui.bagGrid && ui.bagRowCount == 11 && ui.bagTabCount == 6 && ui.bagPocket == 1 && !hit(HIT_BAG_TAB));
+    assert(hit(HIT_BAG_ROW)->h >= (h >= 300 ? 44 : 36) && hit(HIT_BAG_TAB + 1)->h >= (h >= 300 ? 38 : 30));
     shot("bag");
     assert(!hit(HIT_BAG_USE) && !hit(HIT_BAG_GIVE));
     assert(ui.bagItemShown == item("POTION"));
@@ -135,19 +135,22 @@ static void test_bag(int w, int h, bool dark) {
         const struct pd_hit* row = hit(HIT_BAG_ROW + ui.bagCursor);
         assert(row && row->h >= (h >= 300 ? 44 : 36));
     }
-    assert(ui.bagCursor == 14);
+    assert(ui.bagCursor == 10);
     ui.barFocus = true;
     draw();
     shot("bag-bar");
     ui.barFocus = false;
     while (ui.bagCursor > 1) assert(bag(0, -1, false, false));
-    assert(bag(0, -1, false, false) && ui.pageStrip == 1);
-    assert(bag(1, 0, false, false) && bag(1, 0, false, false) && ui.bagPocket == 2 && ui.bagRowCount == 2 && ui.bagCursor == 0);
+    assert(bag(0, -1, false, false) && ui.pageStrip == 2 && bag(-1, 0, false, false) && ui.pageStrip == 2);
+    assert(bag(1, 0, false, false) && ui.bagPocket == 2 && ui.bagRowCount == 2 && ui.bagCursor == 0);
     shot("bag-strip");
+    tap(HIT_BAG_ROW);
+    assert(!ui.pageStrip);
+    assert(bag(0, -1, false, false) && ui.pageStrip == 3);
     assert(bag(0, 1, false, false) && !ui.pageStrip && ui.bagItemShown == item("POKé BALL"));
     assert(bag(0, 0, false, true) && ui.bagSort == 1);
-    tap(HIT_BAG_TAB);
-    assert(ui.bagPocket == 0 && ui.bagItemShown == item("ANTIDOTE"));
+    tap(HIT_BAG_TAB + 1);
+    assert(ui.bagPocket == 1 && ui.bagItemShown == item("ANTIDOTE"));
     tap(HIT_BAG_ROW + 3);
     assert(ui.bagCursor == 3 && ui.bagSelected < 0);
     tap(HIT_BAG_SORT);
@@ -162,6 +165,11 @@ static void test_bag(int w, int h, bool dark) {
     draw();
     assert(ui.bagScroll > 0 && ui.bagCursor == 0);
     assert(bag(1, 0, false, false) && ui.bagScroll == 0);
+    tap(HIT_BAG_TAB + 5);
+    assert(ui.bagItemShown == item("MACH BIKE"));
+    snap.bag[PD_POCKET_KEY].count = 0;
+    draw();
+    assert(ui.bagPocket == 1 && ui.bagRowCount == 11);
     memset(snap.bag, 0, sizeof snap.bag);
     draw();
     assert(ui.bagRowCount == 0 && !bag(0, 1, false, false));
@@ -249,6 +257,44 @@ static void test_dex(int w, int h, bool dark) {
     pd_spoil.choice = PD_SPOIL_SHOW;
 }
 
+static bool top(int dir) {
+    const bool moved = pd_ui_top_tab(&ui, dir);
+    draw();
+    return moved;
+}
+
+static void test_top_tabs(void) {
+    start(480, 320, PD_TAB_BAG, false);
+    assert(top(1) && ui.bagPocket == 2 && top(-1) && top(-1) && ui.bagPocket == 5 && top(1) && ui.bagPocket == 1);
+    ui.pageStrip = 2;
+    assert(top(1) && ui.pageStrip == 3 && ui.bagPocket == 2);
+    ui.tab = PD_TAB_DEX;
+    draw();
+    const int first = ui.dexFilter;
+    assert(top(1) && ui.dexFilter != first && top(1) && top(1) && top(1) && ui.dexFilter == first);
+    tap(HIT_DEX_ROW + national("GROVYLE"));
+    assert(top(1) && ui.dexPage == PD_DEX_MOVES && top(-1) && top(-1) && ui.dexPage == PD_DEX_AREA && top(1) && ui.dexPage == PD_DEX_INFO);
+    ui.tab = PD_TAB_SETTINGS;
+    draw();
+    assert(!top(1));
+    ui.settingsPage = 4;
+    draw();
+    assert(top(1) && ui.settingsPage && ui.settingsPage != 4);
+    for (int i = 0; i < 9; i++) assert(top(1) && ui.settingsPage);
+    ui.overlay = PD_OVERLAY_MORE;
+    draw();
+    assert(!top(1));
+    ui.overlay = PD_OVERLAY_NONE;
+    settings.guideNotice = ~0;
+    ui.tab = PD_TAB_GUIDE;
+    draw();
+    const int page = ui.guidePage;
+    assert(ui.guidePageCount > 1 && top(1) && ui.guidePage != page && top(-1) && ui.guidePage == page);
+    ui.tab = PD_TAB_PARTY;
+    draw();
+    assert(!top(1));
+}
+
 static void test_languages(int w, int h) {
     for (int lang = 0; lang < PD_LANGS; lang++) {
         start(w, h, PD_TAB_BAG, false);
@@ -307,6 +353,7 @@ int main(int argc, char** argv) {
     }
     test_languages(341, 256);
     test_languages(480, 320);
+    test_top_tabs();
     test_upstream_kept();
     puts("sakura screens ok");
     return 0;

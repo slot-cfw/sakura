@@ -3,7 +3,6 @@ static bool sk_bag_shown(const struct pd_ui* ui, const struct pd_canvas* c, cons
 }
 
 static const char* sk_pocket(int pocket, bool brief) {
-    if (pocket < 0) return pd_tr("ALL");
     if (!brief) return pd_pocket_name(pocket);
     return pocket == PD_POCKET_BALLS ? pd_tr("BALLS") : pocket == PD_POCKET_TMHM ? pd_tr("TMs")
          : pocket == PD_POCKET_KEY ? pd_tr("KEY") : pd_pocket_name(pocket);
@@ -28,13 +27,14 @@ static void sk_bag(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* 
     const char* names[MAX_TABS];
     int ids[MAX_TABS];
     int wide = z.corner;
-    for (int i = 0; i < v->tabs; i++) wide += z.gap + sk_chip_room(sk_pocket(v->pockets[i], false), w);
-    for (int i = 0; i < v->tabs; i++) {
+    for (int i = 1; i < v->tabs; i++) wide += z.gap + sk_chip_room(sk_pocket(v->pockets[i], false), w);
+    for (int i = 1; i < v->tabs; i++) {
         names[i] = sk_pocket(v->pockets[i], wide > w);
         ids[i] = HIT_BAG_TAB + i;
     }
     const int cursor = ui->barFocus ? -1 : ui->pageStrip - 1;
-    sk_strip(ui, c, x, CONTENT_Y, w - z.corner - z.gap, names, ids, v->tabs, v->active, cursor);
+    if (v->tabs > 1)
+        sk_strip(ui, c, x, CONTENT_Y, w - z.corner - z.gap, names + 1, ids + 1, v->tabs - 1, v->active - 1, cursor - 1);
     sk_chip(ui, c, x + w - z.corner, CONTENT_Y, z.corner, z.strip, ui->bagSort ? SORTS[ui->bagSort] : pd_tr(SORTS[0]),
             false, cursor == v->tabs, HIT_BAG_SORT);
 
@@ -91,7 +91,7 @@ bool pd_ui_bag_grid_control(struct pd_ui* ui, int dx, int dy, bool accept, bool 
     }
     if (ui->pageStrip) {
         int at = ui->pageStrip - 1 + dx;
-        if (at < 0) at = 0;
+        if (at < 1) at = 1;
         if (at > ui->bagTabCount) at = ui->bagTabCount;
         ui->pageStrip = at + 1;
         if (dx && at < ui->bagTabCount && at != ui->bagPocket) {

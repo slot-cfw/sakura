@@ -408,3 +408,19 @@ bool pd_ui_dex_split_control(struct pd_ui* ui, int dx, int dy, bool accept, bool
     } else if (accept && lastCount) ui_dex_act(ui, HIT_DEX_ROW + lastList[sk_dex_at(ui)]);
     return true;
 }
+
+bool ui_dex_step(struct pd_ui* ui, int dir) {
+    int at = 0;
+    if (ui->dexOpen) {
+        for (int i = 0; i < SK_DEX_TOTAL; i++)
+            if (SK_PAGES[i] == ui->dexPage) at = i;
+        do at = (at + SK_DEX_TOTAL + dir) % SK_DEX_TOTAL;
+        while (!(ui->dexPages & (1u << SK_PAGES[at])));
+        return ui_dex_act(ui, HIT_DEX_PAGE + SK_PAGES[at]);
+    }
+    for (int i = 0; i < DEX_FILTERS; i++)
+        if (SK_FILTERS[i] == ui->dexFilter) at = i;
+    at = (at + DEX_FILTERS + dir) % DEX_FILTERS;
+    if (ui->pageStrip) ui->pageStrip = at + 1;
+    return ui_dex_act(ui, HIT_DEX_FILTER + SK_FILTERS[at]);
+}

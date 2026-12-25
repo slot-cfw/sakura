@@ -383,12 +383,18 @@ void ui_bag_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, 
         for (int y = 0; y < c->h; y += 8) pd_fill(c, 0, y, c->w, 8, (y / 8) % 2 ? p->backdropB : p->backdropA);
     }
     static struct bag_view v;
+    ui->bagGrid = sk_bag_shown(ui, c, host);
+    if (ui->bagGrid && ui->bagPocket < 1) ui->bagPocket = 1;
     gather(ui, g, s, &v);
+    if (ui->bagGrid && !v.active && v.tabs > 1) {
+        ui->bagPocket = 1;
+        gather(ui, g, s, &v);
+    }
     ui->bagTabCount = v.tabs;
     if (ui->bagSort == 1) qsort(v.rows, (size_t) v.count, sizeof(v.rows[0]), by_name);
     else if (ui->bagSort == 2) qsort(v.rows, (size_t) v.count, sizeof(v.rows[0]), by_count);
     if (ui->bagSelected >= v.count) ui->bagSelected = -1;
-    if ((ui->bagGrid = sk_bag_shown(ui, c, host))) {
+    if (ui->bagGrid) {
         sk_bag(ui, c, g, &v);
         return;
     }

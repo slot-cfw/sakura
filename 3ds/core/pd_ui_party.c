@@ -1508,6 +1508,22 @@ void pd_ui_party_summary_control(struct pd_ui* ui, const struct pd_snapshot* s, 
     }
 }
 
+bool ui_summary_step(struct pd_ui* ui, int dir) {
+    const struct pd_snapshot* s = ui->drawn;
+    if (!s || ui->summarySlot < 0 || ui->summarySlot >= s->partyCount || ui->summaryCenter) return false;
+    const struct pd_mon* mon = &s->party[ui->summarySlot];
+    if (party_egg(ui, mon)) return false;
+    const bool offered[4] = { true, mon->stats.valid, ui->summaryCanLearn, true };
+    int at = ui->summaryStats ? 1 : ui->summaryLearn ? 2 : ui->summaryInfo ? 3 : 0;
+    do at = (at + 4 + dir) % 4;
+    while (!offered[at]);
+    ui->summaryStats = at == 1;
+    ui->summaryLearn = at == 2;
+    ui->summaryInfo = at == 3;
+    ui->summaryLearnRow = 0;
+    return true;
+}
+
 static void native_summary_view(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s) {
     const struct pd_mon* m = &s->party[ui->summarySlot];
     char name[40], species[40], moveNames[PD_NUM_MOVES][40];

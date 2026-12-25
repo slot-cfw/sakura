@@ -183,6 +183,15 @@ static void sk_open(struct pd_ui* ui, int group) {
     ui->settingsNavId = -1;
 }
 
+bool ui_settings_step(struct pd_ui* ui, int dir) {
+    if (!sk.on || !ui->settingsPage) return false;
+    int at = ui->settingsPage - 1;
+    do at = (at + SK_COUNT + dir) % SK_COUNT;
+    while (!sk.rows[at]);
+    sk_open(ui, at);
+    return true;
+}
+
 static bool sk_back(struct pd_ui* ui) {
     ui->settingsRail = ui->settingsPage - 1;
     ui->settingsPage = 0;

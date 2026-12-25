@@ -6933,6 +6933,9 @@ RETRO_API void retro_run(void) {
     const bool shoulder = down(L) || down(R);
     bool closeMap = false;
     bool closeBar = false;
+    const int topTab = !ui_sakura(&host) || backing || shoulder ? 0
+        : (down(R2) && R2 != companionBtn && R2 != quickBtn && R2 != hudBtn) - (down(L2) && L2 != companionBtn && L2 != quickBtn && L2 != hudBtn);
+    if (topTab && pd_ui_top_tab(&ui, topTab)) focusId = -1;
     const bool barHandled = (backing || !shoulder) &&
         bar_control(&ui, down(RIGHT) - down(LEFT), down(UP), down(A), backing, &closeBar);
     const bool mapEnd = !barHandled && !shoulder && !backing && down(DOWN) && ui.tab == PD_TAB_MAP &&
@@ -7292,6 +7295,10 @@ RETRO_API void retro_run(void) {
   const bool repeat = late && canDupe && haveGameFrame && !paused && !quickOpen &&
                       (!ff || (expanded && !repeatedFrame));
   maskGame = paused || companion;
+  if (realEnv) {
+    bool menuOpen = companion || quickOpen || hudFocus;
+    realEnv(PD_ENV_SET_MENU_OPEN, &menuOpen);
+  }
   // The button that closed the companion / quick menu / HUD cursor (A on a pick, B backing out) is still held: it stays
   // out of the game until let go, as the app's menuHeld (GitHub #1100: on a Steam Deck it answered the game's prompt).
   static bool wasPaused;

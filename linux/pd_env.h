@@ -429,4 +429,6 @@ struct pd_second_frame {
   float sx, sy, sw, sh;
 };
 
+#define PD_ENV_SET_MENU_OPEN 0x20F00
+
 #endif
