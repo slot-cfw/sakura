@@ -346,14 +346,14 @@ static void test_adjust(int w, int h) {
 
     select_row(0, SETTING_FLY_ON);
     settings.flightVehicle = 0;
-    step(-1);
-    assert(settings.flightVehicle == 0 && ui.action == PD_ACTION_NONE);
     for (int i = 1; i < 4; i++) {
         step(1);
         assert(settings.flightVehicle == i && ui.action == PD_ACTION_SETTINGS_CHANGED);
     }
     step(1);
-    assert(settings.flightVehicle == 3 && ui.action == PD_ACTION_NONE);
+    assert(settings.flightVehicle == 0 && ui.action == PD_ACTION_SETTINGS_CHANGED);
+    step(-1);
+    assert(settings.flightVehicle == 3 && ui.action == PD_ACTION_SETTINGS_CHANGED);
     step(-1);
     assert(settings.flightVehicle == 2);
 
@@ -403,6 +403,10 @@ static void test_adjust(int w, int h) {
             step(1);
             if (!memcmp(&before, &settings, sizeof before)) step(-1);
             if (!memcmp(&before, &settings, sizeof before)) printf("row %d on page %d keeps A only\n", id - HIT_SETTING, page);
+            for (int k = 0; k < 40; k++) {
+                step(1);
+                assert(ui.settingsPage == page + 1 && ui.overlay == PD_OVERLAY_NONE);
+            }
             settings = before;
             draw();
         }

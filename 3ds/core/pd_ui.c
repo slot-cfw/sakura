@@ -1122,8 +1122,8 @@ bool pd_ui_settings_adjust(struct pd_ui* ui, int dx) {
     cycleDir = 1;
     if (ui->overlay != PD_OVERLAY_NONE) {
         int at = 0;
-        const int count = ui_pick_measure(ui, &at), to = at + (dx < 0 ? -1 : 1);
-        if (to >= 0 && to < count) act(ui, HIT_OPTION + to);
+        const int count = ui_pick_measure(ui, &at);
+        if (count > 1) act(ui, HIT_OPTION + (at + count + (dx < 0 ? -1 : 1)) % count);
         ui->overlay = PD_OVERLAY_NONE;
         return true;
     }
