@@ -485,7 +485,8 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
     ui_bar_height = !ui_sakura(host) ? 0 : c->h >= 300 ? 40 : c->h >= 240 ? 28 : 0;
     ui->hitCount = 0;
     ui->startId = -1;
-    ui->monPage = ui->boxGrid = ui->boxPlacing = ui->mapSide = false;
+    ui->monPage = ui->boxGrid = ui->boxPlacing = ui->mapSide = ui->partyCards = false;
+    if (ui->tab != PD_TAB_PARTY || ui->overlay != PD_OVERLAY_NONE || ui->summarySlot >= 0 || ui->partyHeld > s->partyCount) ui->partyHeld = 0;
     if (ui->tab != PD_TAB_PARTY || ui->summarySlot < 0) ui->boxDepositing = false;
     if (ui->overlay != PD_OVERLAY_PICK_BOX) ui->boxListOpen = false;
     ui->drawn = s;
@@ -973,6 +974,15 @@ static void act(struct pd_ui* ui, int id) {
         ui->summarySwitching = true;
     } else if (id == HIT_SWITCH_CANCEL) {
         ui->summarySwitching = false;
+    } else if (ui->partyCards && ui->partyMoving) {
+    } else if (ui->partyCards && ui->partyHeld && id >= HIT_SLOT && id < HIT_SLOT + PD_PARTY_SIZE) {
+        ui->switchFrom = ui->partyHeld - 1;
+        ui->switchTo = id - HIT_SLOT;
+        ui->partyHeld = 0;
+        if (ui->switchFrom != ui->switchTo) {
+            ui->partyMoving = true;
+            ui->action = PD_ACTION_PARTY_SWAP;
+        }
     } else if (ui->summarySwitching && id >= HIT_SLOT && id < HIT_SLOT + PD_PARTY_SIZE) {
         // SWITCH's pick: the Pokemon tapped trades places with the summary's (itself = nothing to do).
         ui->summarySwitching = false;
@@ -1461,6 +1471,10 @@ bool pd_ui_back(struct pd_ui* ui) {
     if (ui->tab == PD_TAB_SETTINGS && ui->settingsPage) return pd_ui_settings_page_back(ui);
     if (*ui->boxMessage) {
         *ui->boxMessage = 0;
+        return true;
+    }
+    if (ui->partyHeld) {
+        ui->partyHeld = 0;
         return true;
     }
     if (ui->boxSwapPick) {

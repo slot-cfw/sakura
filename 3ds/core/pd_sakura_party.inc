@@ -1,4 +1,4 @@
-enum { SK_MON_PAGES = 4, SK_MON_ACTIONS = 4 };
+enum { SK_MON_PAGES = 4, SK_MON_ACTIONS = 3 };
 enum { SK_MOVES, SK_STATS, SK_LEARN, SK_INFO };
 
 static struct {
@@ -112,8 +112,26 @@ bool ui_party_cards(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game*
         if (ui->focusId == HIT_SLOT + i && !ui->barFocus) selected = i;
     for (int i = 0; i < s->partyCount; i++)
         if (ui->pressedId == HIT_SLOT + i) selected = i;
-    for (int i = 0; i < s->partyCount; i++)
-        sk_card(ui, c, g, &s->party[i], i, MARGIN + i % 2 * (w + gap), CONTENT_Y + i / 2 * (h + gap), w, h, i == selected);
+    int from = -1, to = -1;
+    if (ui->tab == PD_TAB_PARTY && ui->partyMoving) from = ui->switchFrom, to = ui->switchTo;
+    else if (ui->tab == PD_TAB_PARTY && ui->partyHeld) from = ui->partyHeld - 1, to = selected >= 0 ? selected : from;
+    for (int i = 0; i < s->partyCount; i++) {
+        const int x = MARGIN + i % 2 * (w + gap), y = CONTENT_Y + i / 2 * (h + gap), mon = i == to ? from : i == from ? to : i;
+        if (mon < 0 || mon >= s->partyCount) continue;
+        sk_card(ui, c, g, &s->party[mon], i, x, y, w, h, i == selected);
+        if (!ui->partyHeld || i != to) continue;
+        sk_ring(c, x, y, w, h);
+        sk_ring(c, x + 2, y + 2, w - 4, h - 4);
+    }
+    return true;
+}
+
+bool pd_ui_party_hold(struct pd_ui* ui, int slot) {
+    if (ui->partyMoving || *ui->boxMessage) return true;
+    if (slot < 0 || slot >= PD_PARTY_SIZE) return true;
+    if (ui->partyHeld) ui_press(ui, HIT_SLOT + slot);
+    else if (!ui->summaryCanSwitch) return false;
+    else ui->partyHeld = slot + 1;
     return true;
 }
 
@@ -390,7 +408,6 @@ bool ui_mon_page(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
         { ui->boxMoves, HIT_SUMMARY_PC, box ? "WITHDRAW" : "DEPOSIT" },
         { !box && ui->summaryEvolve, HIT_SUMMARY_EVOLVE, "EVOLVE" },
         { !box && ui->summaryHatch, HIT_SUMMARY_HATCH, "HATCH" },
-        { !box && ui->summaryCanSwitch, HIT_SUMMARY_SWITCH, "SWITCH" },
     };
     for (int i = 0; i < SK_MON_ACTIONS; i++) {
         if (!ACTIONS[i].shown) continue;
@@ -441,14 +458,10 @@ bool ui_mon_step(struct pd_ui* ui, int dir) {
     return true;
 }
 
-bool pd_ui_mon_control(struct pd_ui* ui, int dx, int dy, bool accept, bool select) {
+bool pd_ui_mon_control(struct pd_ui* ui, int dx, int dy, bool accept) {
     const int n = skMon.pageCount + skMon.actionCount;
     if (*ui->boxMessage) {
         if (accept) ui_press(ui, HIT_BOX_MESSAGE);
-        return true;
-    }
-    if (select) {
-        if (skMon.next) ui_press(ui, skMon.next);
         return true;
     }
     if (dx && n) {

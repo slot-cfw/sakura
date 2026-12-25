@@ -17,7 +17,7 @@ static struct screen screen_of(const struct pd_ui *u) {
 static void focus_new_screen(void) { lastScreen.tab = -1; }
 static struct pd_host_info host;
 static bool bar_enter(struct pd_ui *u) {
-  if (!ui_sakura(&host) || (u->overlay != PD_OVERLAY_NONE && u->overlay != PD_OVERLAY_MORE) || u->itemPicking)
+  if (!ui_sakura(&host) || (u->overlay != PD_OVERLAY_NONE && u->overlay != PD_OVERLAY_MORE) || u->itemPicking || u->partyHeld || u->partyMoving)
     return false;
   u->bagTabs = false;
   return u->barFocus = true;
@@ -50,7 +50,7 @@ static bool page_cursor(const struct pd_ui *u) {
 }
 static bool page_control(struct pd_ui *u, int dx, int dy, bool accept, bool select) {
   if (u->boxPlacing) return pd_ui_place_control(u, dx, accept, select);
-  if (u->monPage) return pd_ui_mon_control(u, dx, dy, accept, select);
+  if (u->monPage) return pd_ui_mon_control(u, dx, dy, accept);
   if (u->boxGrid) return pd_ui_boxes_control(u, dx, dy, accept, select);
   return u->tab == PD_TAB_BAG ? pd_ui_bag_grid_control(u, dx, dy, accept, select)
                               : pd_ui_dex_split_control(u, dx, dy, accept, select);

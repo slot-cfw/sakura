@@ -1863,15 +1863,14 @@ void ui_party_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g
     if (!ui->summaryCanSwitch || ui->summarySlot < 0) ui->summarySwitching = false;
     if (ui->summarySwitching) {
         // SWITCH (MonDetailScreen's): the party in the summary's place, a window under it saying what to do, CANCEL.
-        const int barH = sk_fits(c) ? sk_size().strip : 26, y = c->h - barH - (sk_fits(c) ? 0 : 2);
+        const int barH = 26, y = c->h - barH - 2;
         struct pd_canvas grid = *c;
         grid.h = y - 2;
         if (grid.cy1 > grid.h) grid.cy1 = grid.h;
-        if (!ui_party_cards(ui, &grid, g, s)) ui_party_grid(ui, &grid, g, s, -1, 0);
+        ui_party_grid(ui, &grid, g, s, -1, 0);
         int w = c->w - 2 * MARGIN, f = pd_title_box(c, MARGIN, y, w, barH, PD_TITLE_FILL);
         pd_text(c, MARGIN + f + 6, pd_text_y(y, barH), pd_tr("Choose a POKéMON."), PD_TITLE_TEXT, PD_TITLE_SHADOW);
-        const int cw = sk_fits(c) ? 90 : 60, ch = sk_fits(c) ? barH - 2 * f : 20;
-        ui_button(ui, c, MARGIN + w - f - cw - (sk_fits(c) ? 0 : 4), y + (barH - ch) / 2, cw, ch, "CANCEL", HIT_SWITCH_CANCEL);
+        ui_button(ui, c, MARGIN + w - f - 64, y + (barH - 20) / 2, 60, 20, "CANCEL", HIT_SWITCH_CANCEL);
         return;
     }
     if (ui->summarySlot >= 0) {
@@ -1893,7 +1892,8 @@ void ui_party_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g
         if (*ui->boxMessage) ui_box_message(ui, c);
         return;
     }
-    if (!ui_party_cards(ui, c, g, s)) ui_party_grid(ui, c, g, s, -1, 0);
+    ui->partyCards = ui_party_cards(ui, c, g, s);
+    if (!ui->partyCards) ui_party_grid(ui, c, g, s, -1, 0);
     if (*ui->boxMessage) ui_box_message(ui, c);
 }
 

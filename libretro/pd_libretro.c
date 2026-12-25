@@ -2002,7 +2002,7 @@ static bool itemsOk, pcOk, bikeOk, healOk;
 /* BOXES: the PC's boxes read live (BoxesScreen.kt) and the moves (BoxSwap.kt), which wait for a frame the game's code
  * can be called in - the 3DS host's ui.boxes / boxAsk / pd_items. */
 static struct pd_boxes boxes;
-static bool boxesOk, boxMovesOk;
+static bool boxesOk, boxMovesOk, swapAsk;
 // MISSIONS (pd_missions.h): the game's own mission log, read while its tab is open.
 static struct pd_mission_log missionLog;
 static bool missionsOk;
@@ -2147,6 +2147,36 @@ static const char* box_move_to(void* ctx, int fromBox, int fromSlot, int toBox, 
     return "The boxes have changed. Try again.";
   pd_boxes_read(&boxes, &game, pd_lr_read_memory, ctx, ui.boxShown);
   return NULL;
+}
+
+static const char *party_swap(int a, int b) {
+  const struct pd_config *cfg = game.cfg;
+  if (!host.canSwitchParty || !cfg)
+    return "Couldn't switch";
+  if (snap.inBattle || (fieldFlags & PK_FIELD_BATTLE))
+    return "Not in a battle";
+  if ((fieldKnown && (fieldFlags & PK_FIELD_LOCKED)) || (wideSupported && pk_wide_scene() != PK_WIDE_SCENE_FIELD))
+    return "Not now";
+  const int stride = cfg->partyLayout ? cfg->partyLayout->size : pd_party_layout_vanilla.size;
+  const int count = snap.partyCount;
+  uint8_t first[128], second[128], check[128];
+  if (a == b || a < 0 || b < 0 || a >= count || b >= count || stride < 4 || stride > 128)
+    return "Couldn't switch";
+  const size_t n = (size_t)stride;
+  const uint32_t atA = cfg->playerParty + (uint32_t)(a * stride), atB = cfg->playerParty + (uint32_t)(b * stride);
+  if (!pd_lr_read_memory(core, atA, first, n) || !pd_lr_read_memory(core, atB, second, n))
+    return "Couldn't switch";
+  const uint32_t pidA = first[0] | first[1] << 8 | first[2] << 16 | (uint32_t)first[3] << 24;
+  const uint32_t pidB = second[0] | second[1] << 8 | second[2] << 16 | (uint32_t)second[3] << 24;
+  if (pidA != snap.party[a].personality || pidB != snap.party[b].personality)
+    return "Couldn't switch";
+  if (pd_lr_write_memory(core, atA, second, n) && pd_lr_write_memory(core, atB, first, n) &&
+      pd_lr_read_memory(core, atA, check, n) && !memcmp(check, second, n) &&
+      pd_lr_read_memory(core, atB, check, n) && !memcmp(check, first, n))
+    return NULL;
+  pd_lr_write_memory(core, atA, first, n);
+  pd_lr_write_memory(core, atB, second, n);
+  return "Couldn't switch";
 }
 
 // EXP SHARE's SPLIT: every party Pokémon that isn't an egg or fainted counts as having fought, so getexp shares the win
@@ -4416,6 +4446,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   pd_ui_init(&ui, &settings);
   ui.boxes = boxesOk ? &boxes : NULL;
   ui.missions = missionsOk ? &missionLog : NULL;
+  swapAsk = false;
   ui.boxMoves = boxMovesOk;
   ui.boxMoveTo = box_move_to;
   ui.boxMoveToCtx = core;
@@ -4454,6 +4485,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   host.hasHud = (PD_BE_IS_GBA() && !plain) || wideSupported;
   host.hasExpand = true;
   host.hasZoomScenes = wideSupported; // AUTO ZOOM IN's per-screen rows (GBA and Game Boy)
+  host.canSwitchParty = !gbf && game.kind != PD_GAME_GB && game.cfg && game.cfg->playerParty && !pickGuess && (fieldKnown || wideSupported);
   host.fieldSupported = fieldKnown; // AUTO-RUN and RUN INDOORS (the field read tells walking from scripts, battles and bikes)
   host.wildSupported = wildSwitch || wildGateCount || gbf || polishedActions; // WILD ENCOUNTERS, as the quick menu's WILD
   host.hasCoreRows = true; // AUTO-RUN, RUN INDOORS, the game patches, the battle rows, DARK MODE, RESET SETTINGS
@@ -6981,6 +7013,9 @@ RETRO_API void retro_run(void) {
       if (slot >= 0 && ui.summarySlot < 0) focusId = HIT_SLOT + slot;
     } else if (shoulder) {
       pd_ui_next_tab(&ui, down(R) ? 1 : -1);
+    } else if (ui.partyCards && down(SELECT)) {
+      if (!pd_ui_party_hold(&ui, focusId - HIT_SLOT) && snap.partyCount > 1)
+        notice(snap.inBattle ? "Not in a battle" : "Not now");
     } else if (page_cursor(&ui)) {
       if (!page_control(&ui, down(RIGHT) - down(LEFT), down(DOWN) - down(UP), down(A), down(SELECT)))
         bar_enter(&ui);
@@ -7093,6 +7128,9 @@ RETRO_API void retro_run(void) {
     case PD_ACTION_BOX_DEPOSIT:
       // The PC's move runs below, between two frames the game's code can be called in.
       boxAsk = uiAction;
+      break;
+    case PD_ACTION_PARTY_SWAP:
+      swapAsk = true;
       break;
     case PD_ACTION_FRONT_ROW: // the frontend's row: handed to it with the next frame's PD_ENV_FRONT_ROWS
       frontPress = ui.frontRow;
@@ -7566,6 +7604,16 @@ RETRO_API void retro_run(void) {
   // Closing both the companion and the web page drops the pick: the game is back on show, and the move would land in a
   // later state. Either one still up keeps it the companion's, and it runs while the game is safe to call (the 3DS
   // host's pd_session frame does the same).
+  if (swapAsk && !companion && !webOn && !dualOn) {
+    swapAsk = ui.partyMoving = false;
+  }
+  if (swapAsk && pk_call_safe(core)) {
+    swapAsk = ui.partyMoving = false;
+    const char *why = party_swap(ui.switchFrom, ui.switchTo);
+    if (why)
+      notice(why);
+    snapshot();
+  }
   if (boxAsk && !companion && !webOn) {
     boxAsk = 0;
   }
