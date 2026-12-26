@@ -8,6 +8,7 @@
 #include <strings.h>
 
 #include "pd_games.h"
+#include "pd_gb.h"
 #include "pd_tr.h"
 #include "pd_icon.h"
 #include "pd_tables.h"

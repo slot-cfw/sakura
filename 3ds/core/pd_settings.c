@@ -516,7 +516,7 @@ bool pd_settings_save_game(const struct pd_settings* s, const char* path, const 
 
 static bool split_game(const char* path, const char* gamePath, bool thisGame) {
     if (!kv_read(&all, path)) { // no settings.ini yet: every game's values are the defaults
-        struct pd_settings d;
+        struct pd_settings d = {0};
         pd_settings_defaults(&d);
         if (!kv_of(&all, &d, path)) all.n = 0;
     }

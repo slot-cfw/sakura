@@ -389,6 +389,52 @@ const struct pd_gb_dex* pd_gb2_dex(const struct pd_game* g) {
     return g->entry && g->cfg && g->cfg->gb ? g->entry->gbDex : NULL;
 }
 
+extern const uint16_t pd_gb_tm_crystal[];
+extern const int pd_gb_tm_crystal_count;
+
+const char* pd_gb2_item_description(const struct pd_game* g, int item) {
+    static const struct { uint32_t baseData; uint8_t itemBank; uint16_t items, tmMoves; uint8_t moveBank; uint16_t moves; } T[] = {
+        { 0x51424, 0x72, 0x4987, 0x567A, 0x0B, 0x4B52 },
+        { 0x5140E, 0x72, 0x4979, 0x5671, 0x0B, 0x4B55 },
+        { 0x51417, 0x72, 0x49CC, 0x5679, 0x0B, 0x4B60 },
+        { 0x51433, 0x72, 0x49CC, 0x5679, 0x0B, 0x4B66 },
+        { 0x5142D, 0x72, 0x49C3, 0x568D, 0x0B, 0x4B5B },
+        { 0x51B0B, 0x6E, 0x4000, 0x5A66, 0x6D, 0x4000 },
+        { 0x51B00, 0x6E, 0x4000, 0x5A5D, 0x6D, 0x4000 },
+    };
+    static char text[200];
+    static unsigned rom;
+    static int shown;
+    const struct pd_gb_dex* d = pd_gb2_dex(g);
+    if (!d || !g->rom || g->cfg->gb->gen != 2 || d->textDict || d->packedTree || d->polished || item < 1 || item > 0xFF) return "";
+    if (rom == pd_rom_id(g) && shown == item) return text;
+    rom = pd_rom_id(g);
+    shown = item;
+    text[0] = 0;
+    size_t k = 0;
+    while (k < sizeof T / sizeof *T && T[k].baseData != d->baseData) k++;
+    if (k == sizeof T / sizeof *T) return text;
+    int bank = T[k].itemBank, table = T[k].items, index = item - 1, tm = 0;
+    while (tm < pd_gb_tm_crystal_count && pd_gb_tm_crystal[tm] != item) tm++;
+    if (tm < pd_gb_tm_crystal_count) {
+        bank = T[k].moveBank;
+        table = T[k].moves;
+        index = u8(g, off(4, T[k].tmMoves) + (uint32_t) tm) - 1;
+    } else if (item >= 0xBF) {
+        return text;
+    }
+    const int first = u16(g, off(bank, table)), ptr = index < 0 ? 0 : u16(g, off(bank, table) + 2u * (uint32_t) index);
+    if (first <= table || first > table + 0x210 || ptr < first || ptr >= 0x8000) return text;
+    if (bank == T[k].moveBank) {
+        char move[32] = "";
+        const char* name = pd_move_name(g, index + 1, move, sizeof move);
+        if (name && *name) snprintf(text, sizeof text, "%s: ", name);
+    }
+    const size_t used = strlen(text);
+    gen2_text(g, d, off(bank, ptr), 1, text + used, sizeof text - used);
+    return text;
+}
+
 int pd_gb2_dex_species(const struct pd_game* g, int dex) {
     const struct pd_gb_dex* d = pd_gb2_dex(g);
     if (!d || dex < 1) return 0;

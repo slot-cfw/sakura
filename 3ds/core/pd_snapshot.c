@@ -1020,7 +1020,7 @@ static const char* rom_item_description(const struct pd_game* g, int item) {
 
 const char* pd_item_description(const struct pd_game* g, int item) {
     // The game's own text from its ROM, as the app's RomItemText; no ROM, no text (the games' prose is never bundled).
-    const char* rom = rom_item_description(g, item);
+    const char* rom = g->kind == PD_GAME_GB ? pd_gb2_item_description(g, item) : rom_item_description(g, item);
     return rom ? rom : "";
 }
 

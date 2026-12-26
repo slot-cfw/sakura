@@ -24,7 +24,8 @@ static int sk_bag_buttons(struct pd_ui* ui, struct pd_canvas* c, int right, int 
 static void sk_bag(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_host_info* host, const struct bag_view* v) {
     static const char* const SORTS[3] = { "SORT", "A-Z", "99-1" };
     const struct sk_size z = sk_size();
-    const int x = MARGIN, w = c->w - 2 * MARGIN, descH = z.strip + 12;
+    const bool gb = g->cfg && g->cfg->gb, plain = gb && g->cfg->gb->gen == 1 && !(host && host->bagActs);
+    const int x = MARGIN, w = c->w - 2 * MARGIN, descH = plain ? 0 : z.strip + 12, inset = gb ? 10 : 36;
     sk_enter(ui);
     if (ui->bagSelected >= 0) ui->bagCursor = ui->bagSelected;
     ui->bagSelected = -1;
@@ -52,10 +53,10 @@ static void sk_bag(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* 
     sk_chip(ui, c, x + w - z.corner, CONTENT_Y, z.corner, z.strip, ui->bagSort ? SORTS[ui->bagSort] : pd_tr(SORTS[0]),
             false, cursor == v->tabs, HIT_BAG_SORT);
 
-    const int y = CONTENT_Y + z.strip + z.gap, descY = c->h - descH, h = descY - z.gap - y;
+    const int y = CONTENT_Y + z.strip + z.gap, descY = c->h - descH, h = descY - (plain ? 0 : z.gap) - y;
     const int f = pd_list_box(c, x, y, w, h), ix = x + f, iy = y + f, ih = h - 2 * f;
     ui_add_scroll_hit(ui, ix, iy, w - 2 * f, ih, HIT_BAG_LIST);
-    const int df = pd_list_box(c, x, descY, w, descH);
+    const int df = plain ? 0 : pd_list_box(c, x, descY, w, descH);
     if (!v->count) ui->bagAct = 0;
     if (!v->count) {
         ui->bagScroll = 0;
@@ -82,7 +83,7 @@ static void sk_bag(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* 
         }
         if (row->quantity) snprintf(qty, sizeof qty, "×%d", row->item.quantity);
         const int qw = *qty ? pd_text_sized_width(qty, z.num, 8) + 6 : 0;
-        sk_text(c, cx + 36, cy, z.row, cw - 44 - qw, name, ink.text, ink.shadow, z.num);
+        sk_text(c, cx + inset, cy, z.row, cw - inset - 8 - qw, name, ink.text, ink.shadow, z.num);
         if (*qty) sk_text_right(c, cx + cw - 8, cy, z.row, qw, qty, ink.value, ink.valueShadow, z.num);
         const int top = cy < iy ? iy : cy, bottom = cy + z.row > iy + ih ? iy + ih : cy + z.row;
         ui_add_scroll_hit(ui, cx, top, cw, bottom - top, id);
@@ -92,6 +93,10 @@ static void sk_bag(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* 
 
     if (ui->bagItemShown != v->rows[ui->bagCursor].item.id) ui->bagAct = 0;
     ui->bagItemShown = v->rows[ui->bagCursor].item.id;
+    if (plain) {
+        ui->bagAct = 0;
+        return;
+    }
     const char* text = pd_item_description(g, ui->bagItemShown);
     if (!*text) text = v->rows[ui->bagCursor].name;
     if (host && host->bagActs) {

@@ -23,7 +23,7 @@ static bool sk_battle_input(const struct pd_ui* ui, const struct pd_snapshot* s)
 }
 
 static bool sk_battle_shown(const struct pd_ui* ui, const struct pd_canvas* c, const struct pd_game* g) {
-    return sk_fits(c) && !ui->battleSource && !pd_gb_look && !ui_gen5_style(ui, g);
+    return sk_fits(c) && !ui->battleSource && !ui_gen5_style(ui, g);
 }
 
 static void sk_battle_bar(struct pd_canvas* c, int x, int y, int w, int hp, int maxHp) {

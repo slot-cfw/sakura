@@ -192,6 +192,7 @@ bool pd_gb2_dex_entry(const struct pd_game* g, int dex, struct pd_dex_entry* out
 bool pd_gb2_dex_sprite(const struct pd_game* g, int species, uint32_t* out);
 // The cart's Gen 2 dex tables (its pd_games_gen.c entry's), NULL where there are none.
 const struct pd_gb_dex* pd_gb2_dex(const struct pd_game* g);
+const char* pd_gb2_item_description(const struct pd_game* g, int item);
 // The cart's own art where the core's tables don't cover it (its entry's gbArt): Gen 2 Polished / Prism / Crystal Clear,
 // PureRGB, the European Yellows. A town map page (160x144, 0xRRGGBB) and the player's 16x16 head (clear where it's clear).
 bool pd_gb_art_town_map(const struct pd_game* g, int region, uint32_t* out, int stride);

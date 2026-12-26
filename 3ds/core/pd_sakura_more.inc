@@ -25,7 +25,7 @@ static bool sk_more(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game*
     const struct sk_size z = sk_size();
     const bool big = z.strip >= 38;
     const int cols = n < 2 ? 1 : n > 8 ? 3 : 2, rows = (n + cols - 1) / cols, w = c->w - 2 * MARGIN;
-    const int cw = (w - z.gap * (cols - 1)) / cols, ch = (c->h - CONTENT_Y - z.gap * (rows - 1)) / rows;
+    const int fit = n < 2 ? 3 : rows, cw = (w - z.gap * (cols - 1)) / cols, ch = (c->h - CONTENT_Y - z.gap * (fit - 1)) / fit;
     int icon = big ? 48 : 32;
     if (icon > ch - 12) icon = ch - 12 >= 32 ? 32 : 16;
     if (cols > 2 && icon > 32) icon = 32;

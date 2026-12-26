@@ -4485,7 +4485,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   ui.boxSummary = ui.boxSlot = -1;
   ui.handheldDex = ui.handheldParty = ui.guideController = ui.shoulderTabs = true;
   ui.hudWingsOffered = true; // HUD > LAYOUT's WINGS: this core draws it (pd_wings.h)
-  battleInputOn = polishedActions || (gba && game.cfg);
+  battleInputOn = polishedActions || (game.cfg && (gba || (game.cfg->gb && game.cfg->gb->tileMap)));
   if (battleInputOn) {
     // A GBA pick writes the menu's cursor and presses A once (the one-press picks); Polished Crystal's are steered.
     pd_binput_init(&gameInput, &game, pd_lr_read_memory, gba ? pd_lr_write_memory : NULL, core);
@@ -4667,7 +4667,7 @@ static void layer_jump(void) {
   shortcutExclusive = false;
   shortcutBlocked = polishedActions ? held : 0;
   if (battleInputOn) {
-    pd_binput_init(&gameInput, &game, pd_lr_read_memory, polishedActions ? NULL : pd_lr_write_memory, core);
+    pd_binput_init(&gameInput, &game, pd_lr_read_memory, PD_BE_IS_GBA() ? pd_lr_write_memory : NULL, core);
     ui.battleChoosingMove = ui.battleChoosingMon = false;
   }
   gbWildHeld = gbf != NULL; // a state taken while OFF carries the held rates: put back once when ON
