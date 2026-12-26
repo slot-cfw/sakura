@@ -267,7 +267,7 @@ static void sk_pair_fight(struct pd_ui* ui, struct pd_canvas* c, const struct ba
     } else if (input) {
         skFight.actions[skFight.actionCount++] = HIT_BATTLE_BAG;
         if (asked == 2 && !s->isMulti && sk_alive(s, 0)) skFight.actions[skFight.actionCount++] = HIT_BATTLE_CANCEL;
-        skFight.actions[skFight.actionCount++] = HIT_BATTLE_RUN;
+        if (!s->isTrainer) skFight.actions[skFight.actionCount++] = HIT_BATTLE_RUN;
     }
     if (ui->battleCursor >= PD_NUM_MOVES + skFight.actionCount) ui->battleCursor = PD_NUM_MOVES + skFight.actionCount - 1;
     if (ui->battleCursor < 0 || (ui->battleCursor < PD_NUM_MOVES && !skFight.move[ui->battleCursor])) ui->battleCursor = 0;
@@ -318,7 +318,7 @@ static void sk_fight(struct pd_ui* ui, struct pd_canvas* c, const struct battle_
         skFight.actions[skFight.actionCount++] = HIT_BATTLE_BAG;
         if (ui->lastBallItem > 0) skFight.actions[skFight.actionCount++] = HIT_BATTLE_BALL;
         if (ui->undoTurns > 0) skFight.actions[skFight.actionCount++] = HIT_BATTLE_UNDO;
-        skFight.actions[skFight.actionCount++] = HIT_BATTLE_RUN;
+        if (!s->isTrainer) skFight.actions[skFight.actionCount++] = HIT_BATTLE_RUN;
     }
     struct move_numbers n;
     memset(&n, 0, sizeof n);

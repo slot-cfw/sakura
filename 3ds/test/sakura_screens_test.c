@@ -1041,7 +1041,16 @@ static void test_battle(int w, int h, bool dark) {
     pd_ui_update(&ui, &snap);
     ui.foeSeen |= 1;
     draw();
-    assert(!hit(HIT_BATTLE_BALL) && hit(HIT_BATTLE_UNDO));
+    assert(!hit(HIT_BATTLE_BALL) && !hit(HIT_BATTLE_RUN) && hit(HIT_BATTLE_BAG) && hit(HIT_BATTLE_UNDO));
+    ui.undoTurns = 0;
+    ui.battleCursor = 1;
+    draw();
+    shot("battle-trainer-bag");
+    while (ui.battleCursor < PD_NUM_MOVES) assert(fight(0, 1, false));
+    pressed.action = -1;
+    assert(fight(1, 0, false) && fight(0, 0, true) && pressed.action == PD_ACT_BAG && fight(0, -1, false) && ui.battleCursor < PD_NUM_MOVES);
+    ui.undoTurns = 2;
+    draw();
     shot("battle-trainer");
     assert(top(1) && ui.battleTab == 1 && ui.foeShown == 1);
     shot("battle-trainer-foe");
@@ -1113,7 +1122,7 @@ static void test_doubles(int w, int h, bool dark) {
     ui.foeSeen = 3;
     ui.pageTab = -1;
     draw();
-    assert(ui.battleWide && !hit(HIT_BATTLE_BALL) && !hit(HIT_BATTLE_AIM) && !hit(HIT_BATTLE_CANCEL) && hit(HIT_BATTLE_BAG) && hit(HIT_BATTLE_RUN));
+    assert(ui.battleWide && !hit(HIT_BATTLE_BALL) && !hit(HIT_BATTLE_AIM) && !hit(HIT_BATTLE_CANCEL) && hit(HIT_BATTLE_BAG) && !hit(HIT_BATTLE_RUN));
     shot("double-fight");
     const int best = ui.battleCursor;
     assert(best < 2 && fight(0, 0, true) && pressed.move == best && ui.battleStay && !ui.battleFinal);
@@ -1172,6 +1181,9 @@ static void test_doubles(int w, int h, bool dark) {
     pd_ui_update(&ui, &snap);
     draw();
     assert(hit(HIT_FOE_SLOT) && hit(HIT_FOE_SLOT + 1) && fight(-1, 0, false) && !ui.foeShown && fight(1, 0, false) && ui.foeShown == 1);
+    tap(HIT_BATTLE_TAB);
+    assert(hit(HIT_BATTLE_RUN));
+    tap(HIT_BATTLE_TAB + 1);
     shot("double-wild");
     snap.battlers[1] = battler("MAGNEMITE", 17, 136, 136, MAKUHITA);
     assert(fight(-1, 0, false));
