@@ -2,11 +2,17 @@ enum bag_kind { BAG_NOTHING, BAG_BALL, BAG_ESCAPE, BAG_STAT, BAG_MEDICINE, BAG_P
 enum { BAG_IDLE, BAG_OPENING, BAG_WATCHING, BAG_LEAVING };
 enum { BAG_ITEMS = 1024, BAG_TIMEOUT = 240, FLUTE_FIRST = 39, FLUTE_LAST = 41 };
 
-static uint8_t bagKinds[BAG_ITEMS];
+enum bag_route { ROUTE_NONE, ROUTE_SELECT, ROUTE_PARTY, ROUTE_FLUTE, ROUTE_ASH };
+enum { BLACK_FLUTE = 42, WHITE_FLUTE = 43, SACRED_ASH = 45, ESCAPE_ROPE = 85, SELECT_TRIES = 15, ROPE_CHECK_FRAMES = 15 };
+
+static uint8_t bagKinds[BAG_ITEMS], bagRoutes[BAG_ITEMS];
+static uint32_t bagPartyCbs[BAG_ITEMS], bagMailParty, bagRopeCheck, bagFluteCalls[2], bagFluteFlags[2];
+static bool bagRopeOk;
+static struct pd_config bagPartyCfg;
 static bool bagFieldOk, bagBattleOk;
 static uint32_t bagFreeWindows, bagReshow;
 static const struct pd_config *bagTmCfg;
-static int bagAsk;
+static int bagAsk, bagSelect;
 static struct pd_party_targets bagTargets;
 static struct {
   int stage, item, slot, move, frames, backs, battler;
@@ -15,6 +21,7 @@ static struct {
 static struct {
   int stage, item;
   uint32_t callback;
+  const struct pd_config *cfg;
 } bagTm;
 
 static bool bag_busy(void) { return bagJob.stage != BAG_IDLE; }
@@ -72,6 +79,98 @@ static void bag_kinds_find(const uint8_t *rom, size_t len) {
   }
 }
 
+static uint32_t rom_literal(const uint8_t *rom, size_t len, uint32_t at, int reg) {
+  const uint32_t h = rom_half(rom, len, at);
+  return (h & 0xFF00) == (0x4800u | (uint32_t)reg << 8) ? rom_word(rom, len, ((at + 4) & ~3u) + (h & 0xFF) * 4) : 0;
+}
+
+static uint32_t bag_field_fn(const uint8_t *rom, size_t len, int item) {
+  const int name = game.cfg->itemNameLen ? game.cfg->itemNameLen : 14;
+  return rom_word(rom, len, game.cfg->gItems + (uint32_t)(item * (name + 30) + name + 14)) & ~1u;
+}
+
+static uint32_t bag_party_cb(const uint8_t *rom, size_t len, uint32_t fn) {
+  if (rom_half(rom, len, fn) != 0xB500 || rom_half(rom, len, fn + 10) != 0x6011 || !rom_call(rom, len, fn + 12)) return 0;
+  if (rom_literal(rom, len, fn + 6, 2) != game.cfg->tmItemUseCb) return 0;
+  const uint32_t cb = rom_literal(rom, len, fn + 8, 1);
+  return (cb & 1) && cb - 0x08000000u < len ? cb & ~1u : 0;
+}
+
+static bool bag_flutes_find(const uint8_t *rom, size_t len, uint32_t fn) {
+  uint32_t calls[2][2], flags[2][2];
+  int n = 0;
+  for (uint32_t at = fn; at < fn + 0x80 && n < 2; at += 2) {
+    const uint32_t a = rom_literal(rom, len, at, 0), b = rom_literal(rom, len, at + 6, 0);
+    if (!a || !b || a >= 0x1000 || b >= 0x1000) continue;
+    calls[n][0] = rom_call(rom, len, at + 2);
+    calls[n][1] = rom_call(rom, len, at + 8);
+    if (!calls[n][0] || !calls[n][1]) continue;
+    flags[n][0] = a;
+    flags[n][1] = b;
+    n++;
+    at += 10;
+  }
+  if (n != 2 || calls[0][0] != calls[1][0] || calls[0][1] != calls[1][1] || calls[0][0] == calls[0][1]) return false;
+  if (flags[0][0] != flags[1][1] || flags[0][1] != flags[1][0] || flags[0][0] == flags[0][1]) return false;
+  memcpy(bagFluteCalls, calls[0], sizeof bagFluteCalls);
+  memcpy(bagFluteFlags, flags[0], sizeof bagFluteFlags);
+  return true;
+}
+
+static uint32_t bag_mail_find(const uint8_t *rom, size_t len) {
+  enum { REACH = 0x8000 };
+  const uint32_t mid = game.cfg->tmShowParty & ~1u;
+  for (uint32_t at = mid - REACH; at < mid + REACH; at += 2) {
+    if (rom_half(rom, len, at + 4) != 0x8800 || rom_half(rom, len, at + 6) != 0x8188) continue;
+    if (rom_literal(rom, len, at, 1) != game.cfg->tmPartyMenu || rom_literal(rom, len, at + 2, 0) != game.cfg->tmItemId) continue;
+    for (uint32_t fn = at; fn > at - 0x60; fn -= 2)
+      if ((rom_half(rom, len, fn) & 0xFF00) == 0xB500) return fn;
+  }
+  return 0;
+}
+
+static bool bag_mail(int item) {
+  const struct pd_party_fns *p = game.cfg->partyFns;
+  for (int i = 0; bagMailParty && i < p->mailCount; i++)
+    if (p->mail[i] == item) return true;
+  return false;
+}
+
+static void bag_routes_find(const uint8_t *rom, size_t len) {
+  enum { NUGGET = 110, RARE_CANDY = 68, SUN_STONE = 93 };
+  static const uint16_t SELECTS[] = {259, 260, 261, 262, 268, 350, 360, 361, 362, 363, 364, 365, 366, 372, ESCAPE_ROPE};
+  static const uint8_t PARTY[] = {RARE_CANDY, SUN_STONE};
+  const uint32_t never = bag_field_fn(rom, len, NUGGET);
+  const int count = game.cfg->partyFns->itemCount < BAG_ITEMS ? game.cfg->partyFns->itemCount : BAG_ITEMS;
+  memset(bagRoutes, 0, sizeof bagRoutes);
+  memset(bagPartyCbs, 0, sizeof bagPartyCbs);
+  bagRopeCheck = 0;
+  bagMailParty = bagTmCfg ? bag_mail_find(rom, len) : 0;
+  bagRopeOk = false;
+  if (!never) return;
+  for (size_t i = 0; bike_supported(game.cfg) && i < sizeof SELECTS / sizeof *SELECTS; i++) {
+    const uint32_t fn = SELECTS[i] < count ? bag_field_fn(rom, len, SELECTS[i]) : 0;
+    if (fn < 0x08000000u || fn - 0x08000000u >= len || fn == never) continue;
+    for (int id = 1; id < count; id++)
+      if (bag_field_fn(rom, len, id) == fn) bagRoutes[id] = ROUTE_SELECT;
+  }
+  const uint32_t rope = bag_field_fn(rom, len, ESCAPE_ROPE);
+  if (bagRoutes[ESCAPE_ROPE] == ROUTE_SELECT && rom_half(rom, len, rope) == 0xB510) bagRopeCheck = rom_call(rom, len, rope + 6);
+  if (!bagRopeCheck) bagRoutes[ESCAPE_ROPE] = ROUTE_NONE;
+  for (size_t i = 0; bagTmCfg && i < sizeof PARTY; i++) {
+    const uint32_t fn = bag_field_fn(rom, len, PARTY[i]), cb = bag_party_cb(rom, len, fn);
+    for (int id = 1; cb && id < count; id++)
+      if (bag_field_fn(rom, len, id) == fn) {
+        bagRoutes[id] = ROUTE_PARTY;
+        bagPartyCbs[id] = cb;
+      }
+  }
+  const uint32_t flute = bag_field_fn(rom, len, WHITE_FLUTE);
+  if (flute == bag_field_fn(rom, len, BLACK_FLUTE) && bag_flutes_find(rom, len, flute))
+    bagRoutes[BLACK_FLUTE] = bagRoutes[WHITE_FLUTE] = ROUTE_FLUTE;
+  if (bag_field_fn(rom, len, SACRED_ASH) != never) bagRoutes[SACRED_ASH] = ROUTE_ASH;
+}
+
 static bool bag_battle_open(void) {
   uint8_t raw[4];
   if (!bagBattleOk || !pd_lr_read_memory(core, game.cfg->battleTypeFlags, raw, 4)) return false;
@@ -94,16 +193,17 @@ static bool bag_can_use(int item) {
   }
   for (int i = 0; i < 4; i++)
     if (game.cfg->repelItems[i] && game.cfg->repelItems[i] == item) return true;
-  return pd_items_can_use(item) || (bagTmCfg && tm_teaches(bagTmCfg, item));
+  if (item == ESCAPE_ROPE && !bagRopeOk) return false;
+  return bagRoutes[item] || pd_items_can_use(item) || (bagTmCfg && tm_teaches(bagTmCfg, item));
 }
 
-static bool bag_can_give(int item) { return !snap.inBattle && pd_items_can_give(item); }
+static bool bag_can_give(int item) { return !snap.inBattle && snap.partyCount > 0 && (pd_items_can_give(item) || bag_mail(item)); }
 
 static void bag_drop(void) {
   memset(&bagJob, 0, sizeof bagJob);
   bagJob.battler = -1;
   memset(&bagTm, 0, sizeof bagTm);
-  bagAsk = 0;
+  bagAsk = bagSelect = 0;
 }
 
 static void bag_setup(const uint8_t *rom, size_t len) {
@@ -112,7 +212,11 @@ static void bag_setup(const uint8_t *rom, size_t len) {
   bagFieldOk = itemsOk && pd_items_can_take();
   bagTmCfg = bagFieldOk && tm_supported(game.cfg, rom, len) ? game.cfg : NULL;
   memset(bagKinds, 0, sizeof bagKinds);
-  if (bagFieldOk) bag_kinds_find(rom, len);
+  memset(bagRoutes, 0, sizeof bagRoutes);
+  if (bagFieldOk) {
+    bag_kinds_find(rom, len);
+    bag_routes_find(rom, len);
+  }
   bagBattleOk = bagFieldOk && ballOk && bagKinds[13] && game.cfg->battleTypeFlags && game.cfg->battlerPartyIndexes && bag_reshow_find(rom, len);
   if (!bagFieldOk) return;
   host.bagActs = true;
@@ -276,8 +380,96 @@ static void bag_battle_tick(void) {
   bag_finish(reshow);
 }
 
+static void bag_open_party(const struct pd_config *cfg, int item, bool busy) {
+  const uint32_t callback = tm_main_callback(core, cfg);
+  const enum tm_result r = tm_start(core, cfg, item, busy || (fieldFlags & PK_FIELD_LOCKED));
+  if (r != TM_STARTED) {
+    notice(tm_reason(r));
+    return;
+  }
+  bagTm.stage = 1;
+  bagTm.item = item;
+  bagTm.callback = callback;
+  bagTm.cfg = cfg;
+  companion = false;
+}
+
+static void bag_ash_targets(void) {
+  memset(&bagTargets, 0, sizeof bagTargets);
+  bagTargets.count = snap.partyCount;
+  for (int i = 0; i < snap.partyCount; i++) {
+    const struct pd_mon *m = &snap.party[i];
+    bagTargets.slots[i].personality = m->personality;
+    bagTargets.slots[i].verdict = !m->egg && !m->hp && bag_dry_run(SACRED_ASH, i, 0) ? PD_SLOT_OK : PD_SLOT_NO_EFFECT;
+  }
+}
+
+static bool bag_field_ready(int item, bool busy) {
+  bool ok = true;
+  if (busy || (fieldFlags & PK_FIELD_LOCKED) || field_locked(core, game.cfg)) notice(pd_item_outcome_text(PD_ITEM_NOT_NOW));
+  else if (game_call(game.cfg->fieldCheckBag, (uint32_t)item, 1, 0, 0, &ok) != 1 || !ok) notice(pd_item_outcome_text(PD_ITEM_NONE_LEFT));
+  else return true;
+  return false;
+}
+
+static void bag_field_route(int item, bool busy) {
+  bool ok = true;
+  switch (bagRoutes[item]) {
+  case ROUTE_SELECT:
+    if (job != JOB_NONE) {
+      notice(pd_item_outcome_text(PD_ITEM_NOT_NOW));
+      return;
+    }
+    if (!bag_field_ready(item, busy)) return;
+    bagSelect = item;
+    companion = false;
+    return;
+  case ROUTE_PARTY:
+    bagPartyCfg = *bagTmCfg;
+    bagPartyCfg.tmFirst = bagPartyCfg.tmLast = item;
+    bagPartyCfg.tmItemUseCbTmhm = bagPartyCbs[item];
+    bag_open_party(&bagPartyCfg, item, busy);
+    return;
+  case ROUTE_FLUTE:
+    if (!bag_field_ready(item, busy)) return;
+    game_call(bagFluteCalls[0], bagFluteFlags[item == BLACK_FLUTE], 0, 0, 0, &ok);
+    game_call(bagFluteCalls[1], bagFluteFlags[item != BLACK_FLUTE], 0, 0, 0, &ok);
+    notice(pd_tr(item == BLACK_FLUTE ? "Fewer wild Pokémon will appear." : "More wild Pokémon will appear."));
+    return;
+  case ROUTE_ASH:
+    if (!bag_field_ready(item, busy)) return;
+    bag_ash_targets();
+    bag_show_targets();
+    ui.itemPicking = true;
+    ui.itemCursor = ui.itemMoveSlot = -1;
+    return;
+  }
+}
+
+static void bag_ash_apply(bool busy) {
+  bool used = false, ok = true;
+  ui.itemPicking = false;
+  if (!bag_field_ready(SACRED_ASH, busy)) return;
+  bag_ash_targets();
+  for (int i = 0; i < bagTargets.count; i++)
+    if (bagTargets.slots[i].verdict == PD_SLOT_OK) used |= pd_items_effect(core, SACRED_ASH, i, 0);
+  if (used) game_call(game.cfg->fieldRemoveBag, SACRED_ASH, 1, 0, 0, &ok);
+  snapshot();
+}
+
 static void bag_field_pick(bool busy) {
   const int item = ui.itemId;
+  if (ui.itemGive && bag_mail(item)) {
+    bagPartyCfg = *bagTmCfg;
+    bagPartyCfg.tmFirst = bagPartyCfg.tmLast = item;
+    bagPartyCfg.tmShowParty = bagMailParty;
+    bag_open_party(&bagPartyCfg, item, busy);
+    return;
+  }
+  if (!ui.itemGive && item > 0 && item < BAG_ITEMS && bagRoutes[item]) {
+    bag_field_route(item, busy);
+    return;
+  }
   for (int i = 0; i < 4 && !ui.itemGive; i++) {
     if (!game.cfg->repelItems[i] || game.cfg->repelItems[i] != item) continue;
     int steps = 0;
@@ -289,16 +481,7 @@ static void bag_field_pick(bool busy) {
     return;
   }
   if (!ui.itemGive && bagTmCfg && tm_teaches(bagTmCfg, item)) {
-    const uint32_t callback = tm_main_callback(core, bagTmCfg);
-    const enum tm_result r = tm_start(core, bagTmCfg, item, busy || (fieldFlags & PK_FIELD_LOCKED));
-    if (r != TM_STARTED) {
-      notice(tm_reason(r));
-      return;
-    }
-    bagTm.stage = 1;
-    bagTm.item = item;
-    bagTm.callback = callback;
-    companion = false;
+    bag_open_party(bagTmCfg, item, busy);
     return;
   }
   pd_items_targets(core, game.cfg, item, ui.itemGive, busy, &bagTargets);
@@ -313,6 +496,10 @@ static void bag_field_pick(bool busy) {
 static void bag_field_apply(bool busy) {
   const int item = ui.itemId, slot = ui.itemSlot;
   int swapped = 0;
+  if (!ui.itemGive && item == SACRED_ASH && bagRoutes[SACRED_ASH]) {
+    bag_ash_apply(busy);
+    return;
+  }
   if (slot < 0 || slot >= bagTargets.count) return;
   const uint32_t who = bagTargets.slots[slot].personality;
   const enum pd_item_outcome r = ui.itemGive ? pd_items_give(core, game.cfg, item, slot, who, busy, &swapped)
@@ -329,9 +516,24 @@ static void bag_tick(void) {
   if (!bagFieldOk) return;
   ui.battleBag = bagBattleOk;
   ui.battleItem = bag_busy();
+  if (bagSelect && job == JOB_NONE) {
+    job = JOB_BIKE;
+    jobItem = bagSelect;
+    jobFrames = 0;
+    jobTries = SELECT_TRIES;
+  }
+  bagSelect = 0;
   if (!companion && !webLive && !dualOn) {
     bagAsk = 0;
     ui.itemPicking = false;
+  }
+  static int ropeFrames;
+  if (snap.inBattle || ui.tab != PD_TAB_BAG) ropeFrames = ROPE_CHECK_FRAMES;
+  if (bagRopeCheck && !snap.inBattle && ui.tab == PD_TAB_BAG && (companion || webLive || dualOn) &&
+      ++ropeFrames >= ROPE_CHECK_FRAMES && pk_call_safe(core)) {
+    bool ok = true;
+    bagRopeOk = (game_call(bagRopeCheck, 0, 0, 0, 0, &ok) & 0xFF) == 1 && ok;
+    ropeFrames = 0;
   }
   if (bagAsk && pk_call_safe(core)) {
     const int ask = bagAsk, item = ui.itemId, kind = item > 0 && item < BAG_ITEMS ? bagKinds[item] : 0;
@@ -351,8 +553,8 @@ static void bag_tick(void) {
     }
   }
   if (bagTm.stage && !companion && ++bagTm.stage > TM_FADE_FRAMES && pk_call_safe(core)) {
-    const bool left = tm_main_callback(core, bagTmCfg) != bagTm.callback;
+    const bool left = tm_main_callback(core, bagTm.cfg) != bagTm.callback;
     bagTm.stage = 0;
-    if (!tm_finish(core, bagTmCfg, bagTm.item, left) && !left) notice(tm_reason(TM_FAILED));
+    if (!tm_finish(core, bagTm.cfg, bagTm.item, left) && !left) notice(tm_reason(TM_FAILED));
   }
 }

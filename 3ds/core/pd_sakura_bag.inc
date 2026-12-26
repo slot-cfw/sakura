@@ -190,7 +190,7 @@ static void sk_item_pick(struct pd_ui* ui, struct pd_canvas* c, const struct pd_
     bool any = moves;
     for (int i = 0; i < s->partyCount; i++) any |= ui->itemSlots[i].ok;
     if (!any) ui->itemCursor = PD_PARTY_SIZE;
-    snprintf(text, sizeof text, pd_tr(!any ? "%s won't help anyone" : moves ? "Use %s on which move?" : ui->itemGive ? "Give %s to:" : "Use %s on:"), pd_item_name(g, ui->itemId));
+    snprintf(text, sizeof text, pd_tr(!any && !ui->itemGive ? "%s won't help anyone" : moves ? "Use %s on which move?" : ui->itemGive ? "Give %s to:" : "Use %s on:"), pd_item_name(g, ui->itemId));
     pd_draw_item_icon(c, g, ui->itemId, x + 2, CONTENT_Y + (z.strip - PD_ITEM_ICON) / 2, false);
     sk_text(c, x + 32, CONTENT_Y, z.strip, w - back - 40, text, PD_LABEL, PD_LABEL_SHADOW, z.title);
     if (!moves && ui->itemCursor < 0) {
