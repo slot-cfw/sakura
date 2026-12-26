@@ -115,23 +115,23 @@ static void sk_dex_list(struct pd_ui* ui, struct pd_canvas* c, const struct pd_g
     }
     ui_add_hit(ui, MARGIN, y, lw, h, HIT_DEX_ROW + nat);
 
-    const int total = lastCount * z.row, iw = rw - 2 * f - (total > ih ? 10 : 0);
-    ui->dexScroll = sk_scroll(ui, ui->dexScroll, at * z.row, z.row, total, ih);
+    const int rowH = sk_row_fit(z.row, ih), total = lastCount * rowH, iw = rw - 2 * f - (total > ih ? 10 : 0);
+    ui->dexScroll = sk_scroll(ui, ui->dexScroll, at * rowH, rowH, total, ih);
     pd_clip(c, ix, iy, iw, ih);
-    for (int i = ui->dexScroll / z.row; i < lastCount; i++) {
-        const int ry = iy + i * z.row - ui->dexScroll, id = HIT_DEX_ROW + lastList[i];
+    for (int i = ui->dexScroll / rowH; i < lastCount; i++) {
+        const int ry = iy + i * rowH - ui->dexScroll, id = HIT_DEX_ROW + lastList[i];
         if (ry >= iy + ih) break;
         const int species = pd_dex_species(g, lastList[i]), mark = filter_of(g, s, lastList[i]);
         const bool secret = pd_spoil_hides_national(g, s, lastList[i]), pressed = ui->pressedId == id;
-        const struct sk_ink ink = sk_row_face(c, ix, ry, iw, z.row, i == at || pressed, pressed || (!ui->barFocus && !ui->pageStrip));
+        const struct sk_ink ink = sk_row_face(c, ix, ry, iw, rowH, i == at || pressed, pressed || (!ui->barFocus && !ui->pageStrip));
         if (secret) {
             snprintf(num, sizeof num, "%03d", shown_number(g, lastNational, lastList[i]));
-            sk_text(c, ix + 10, ry, z.row, 30, num, ink.muted, ink.mutedShadow, 8);
-        } else pd_draw_mon_icon(c, g, species, ix + 6, ry + (z.row - PD_ICON) / 2 - 1, mark == DEX_UNSEEN);
-        sk_text(c, ix + 46, ry, z.row, iw - 72, secret ? "???" : pd_species_name(g, species, buf, sizeof buf),
+            sk_text(c, ix + 10, ry, rowH, 30, num, ink.muted, ink.mutedShadow, 8);
+        } else pd_draw_mon_icon(c, g, species, ix + 6, ry + (rowH - PD_ICON) / 2 - 1, mark == DEX_UNSEEN);
+        sk_text(c, ix + 46, ry, rowH, iw - 72, secret ? "???" : pd_species_name(g, species, buf, sizeof buf),
                 mark == DEX_UNSEEN ? ink.muted : ink.text, mark == DEX_UNSEEN ? ink.mutedShadow : ink.shadow, z.num);
-        if (mark == DEX_CAUGHT) ui_ball(c, ix + iw - 20, ry + z.row / 2 - 5, true);
-        const int top = ry < iy ? iy : ry, bottom = ry + z.row > iy + ih ? iy + ih : ry + z.row;
+        if (mark == DEX_CAUGHT) ui_ball(c, ix + iw - 20, ry + rowH / 2 - 5, true);
+        const int top = ry < iy ? iy : ry, bottom = ry + rowH > iy + ih ? iy + ih : ry + rowH;
         ui_add_scroll_hit(ui, ix, top, iw, bottom - top, id);
     }
     pd_unclip(c);
@@ -305,7 +305,7 @@ static void sk_dex_entry(struct pd_ui* ui, struct pd_canvas* c, const struct pd_
         return;
     }
     if (ui->dexDetailRow >= skDex.rows) ui->dexDetailRow = skDex.rows - 1;
-    const int rowH = links ? z.row : z.line, band = moves && ui->dexMachineCount ? 22 : 0;
+    const int rowH = sk_row_fit(links ? z.row : z.line, ih), band = moves && ui->dexMachineCount ? 22 : 0;
     const int total = skDex.rows * rowH + band, iw = rw - 2 * f - (total > ih ? 10 : 0), at = ui->dexDetailRow;
     ui->dexPageScroll = sk_scroll(ui, ui->dexPageScroll, at * rowH + (at >= levels ? band : 0) - (at == levels ? band : 0),
                                   rowH + (at == levels ? band : 0), total, ih);

@@ -116,18 +116,23 @@ struct sk_ink {
     uint32_t text, shadow, value, valueShadow, muted, mutedShadow;
 };
 
-static inline struct sk_ink sk_row_face(struct pd_canvas* c, int x, int y, int w, int h, bool selected, bool focused) {
+static inline int sk_row_fit(int row, int view) {
+    const int n = (view + row / 2) / row;
+    return n ? view / n : row;
+}
+
+static inline struct sk_ink sk_row_face_in(struct pd_canvas* c, int x, int y, int w, int h, int inset, bool selected, bool focused) {
     struct sk_ink ink = {PD_LABEL, PD_LABEL_SHADOW, PD_VALUE, PD_VALUE_SHADOW, PD_MUTED, PD_MUTED_SHADOW};
-    if (selected && focused && pd_style) {
-        const struct pd_key* key = &pd_style->tabOpen;
-        pd_fill(c, x, y, w, h, key->low);
-        ink = (struct sk_ink){key->text, key->shadow, key->text, key->shadow, key->text, key->shadow};
-    } else if (selected) {
-        pd_fill(c, x, y, w, h, PD_ROW_SELECTED);
-    } else {
-        pd_fill(c, x + 4, y + h - 1, w - 8, 1, PD_DIVIDER);
+    if (selected) pd_chip_face(c, x + 1, y + inset, w - 2, h - 2 * inset, focused);
+    if (selected && focused) {
+        const uint32_t text = pd_chip_text(true), shadow = pd_chip_shadow(true);
+        ink = (struct sk_ink){text, shadow, text, shadow, text, shadow};
     }
     return ink;
+}
+
+static inline struct sk_ink sk_row_face(struct pd_canvas* c, int x, int y, int w, int h, bool selected, bool focused) {
+    return sk_row_face_in(c, x, y, w, h, 1, selected, focused);
 }
 
 static inline int sk_scroll(struct pd_ui* ui, int scroll, int top, int h, int total, int view) {

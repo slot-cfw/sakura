@@ -791,7 +791,8 @@ static void sk_switch(struct pd_ui* ui, struct pd_canvas* c, const struct battle
         const bool taken = sk_unpickable(ui, s, r->slot);
         const bool can = ready && !gone && !taken && !is_out(m, s), on = focused && ui->battlePick == i;
         const bool pressed = can && direct && ui->pressedId == id;
-        const struct sk_ink ink = sk_row_face(c, x, cy, w, rh, on || pressed, true);
+        const struct sk_ink ink = sk_row_face_in(c, x, cy, w, rh, 0, on || pressed, true);
+        if (!on && !pressed && i < n - 1) pd_fill(c, x + 4, cy + rh - 1, w - 8, 1, PD_DIVIDER);
         const uint32_t name = gone || taken ? ink.muted : ink.text, nameShadow = gone || taken ? ink.mutedShadow : ink.shadow;
         const int top = cy + (rh - pitch) / 2 - 9, low = top + pitch, tx = x + 50, mx = x + half + 12;
         const bool aimed = s->isDouble && hints && r->move && !gone;

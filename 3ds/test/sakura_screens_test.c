@@ -209,7 +209,7 @@ static void start(int w, int h, enum pd_tab tab, bool dark) {
 static void test_bag(int w, int h, bool dark) {
     start(w, h, PD_TAB_BAG, dark);
     assert(ui.bagGrid && ui.bagRowCount == 11 && ui.bagTabCount == 6 && ui.bagPocket == 1 && !hit(HIT_BAG_TAB));
-    assert(hit(HIT_BAG_ROW)->h >= (h >= 300 ? 44 : 36) && hit(HIT_BAG_TAB + 1)->h >= (h >= 300 ? 38 : 30));
+    assert(hit(HIT_BAG_ROW)->h >= (h >= 300 ? 40 : 32) && hit(HIT_BAG_TAB + 1)->h >= (h >= 300 ? 38 : 30));
     shot("bag");
     assert(!hit(HIT_BAG_USE) && !hit(HIT_BAG_GIVE));
     assert(ui.bagItemShown == item("POTION"));
@@ -217,7 +217,7 @@ static void test_bag(int w, int h, bool dark) {
     assert(bag(0, 1, false, false) && ui.bagCursor == 3 && bag(-1, 0, false, false) && ui.bagCursor == 2);
     while (bag(0, 1, false, false)) {
         const struct pd_hit* row = hit(HIT_BAG_ROW + ui.bagCursor);
-        assert(row && row->h >= (h >= 300 ? 44 : 36));
+        assert(row && row->h >= (h >= 300 ? 40 : 32));
     }
     assert(ui.bagCursor == 10);
     ui.barFocus = true;
@@ -264,7 +264,7 @@ static void test_dex(int w, int h, bool dark) {
     pd_spoil.choice = PD_SPOIL_SHOW;
     start(w, h, PD_TAB_DEX, dark);
     assert(ui.dexSplit && ui.dexCursor == national("TREECKO"));
-    assert(hit(HIT_DEX_ROW + national("GROVYLE"))->h >= (h >= 300 ? 44 : 36));
+    assert(hit(HIT_DEX_ROW + national("GROVYLE"))->h >= (h >= 300 ? 40 : 32));
     assert(dex(0, 1, false, false) && ui.dexCursor == national("GROVYLE"));
     assert(dex(0, 1, false, false) && dex(0, 1, false, false) && ui.dexCursor == national("ZIGZAGOON"));
     shot("dex");

@@ -443,21 +443,21 @@ static void sk_mon_learn(struct pd_ui* ui, struct pd_canvas* c, const struct pd_
         return;
     }
     if (ui->summaryLearnRow >= count) ui->summaryLearnRow = count - 1;
-    const int total = count * z.line, iw = w - (total > h ? 10 : 0);
-    ui->monScroll = sk_scroll(ui, ui->monScroll, ui->summaryLearnRow * z.line, z.line, total, h);
+    const int rowH = sk_row_fit(z.line, h), total = count * rowH, iw = w - (total > h ? 10 : 0);
+    ui->monScroll = sk_scroll(ui, ui->monScroll, ui->summaryLearnRow * rowH, rowH, total, h);
     ui_add_scroll_hit(ui, x, y, w, h, HIT_SUMMARY_LIST);
     pd_clip(c, x, y, iw, h);
-    for (int i = ui->monScroll / z.line; i < count; i++) {
-        const int ry = y + i * z.line - ui->monScroll;
+    for (int i = ui->monScroll / rowH; i < count; i++) {
+        const int ry = y + i * rowH - ui->monScroll;
         if (ry >= y + h) break;
         char scratch[48], level[16];
         const struct pd_summary_learn_row row = native_learn_row(set, i, scratch, sizeof scratch);
-        const struct sk_ink ink = sk_row_face(c, x, ry, iw, z.line, i == ui->summaryLearnRow, !ui->barFocus && !ui->pageStrip);
+        const struct sk_ink ink = sk_row_face(c, x, ry, iw, rowH, i == ui->summaryLearnRow, !ui->barFocus && !ui->pageStrip);
         const bool past = row.level && row.level <= m->level;
         if (row.level) snprintf(level, sizeof level, "Lv %d", row.level);
         else snprintf(level, sizeof level, "%s", pd_tr("EVO."));
-        sk_text(c, x + 8, ry, z.line, 44, level, past ? ink.muted : ink.value, past ? ink.mutedShadow : ink.valueShadow, 8);
-        sk_text(c, x + 56, ry, z.line, iw - 64, row.name, past ? ink.muted : ink.text, past ? ink.mutedShadow : ink.shadow, z.num);
+        sk_text(c, x + 8, ry, rowH, 44, level, past ? ink.muted : ink.value, past ? ink.mutedShadow : ink.valueShadow, 8);
+        sk_text(c, x + 56, ry, rowH, iw - 64, row.name, past ? ink.muted : ink.text, past ? ink.mutedShadow : ink.shadow, z.num);
     }
     pd_unclip(c);
     ui_list_rail(ui, c, x + w, y, h, ui->monScroll, total);

@@ -63,18 +63,18 @@ static void sk_bag(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* 
         sk_text(c, ix + 12, iy, z.row, w - 2 * f - 24, pd_tr("The bag is empty."), PD_MUTED, PD_MUTED_SHADOW, z.num);
         return;
     }
-    const int total = (v->count + 1) / 2 * z.row, iw = w - 2 * f - (total > ih ? 10 : 0), cw = iw / 2;
-    ui->bagScroll = sk_scroll(ui, ui->bagScroll, ui->bagCursor / 2 * z.row, z.row, total, ih);
+    const int rowH = sk_row_fit(z.row, ih), total = (v->count + 1) / 2 * rowH, iw = w - 2 * f - (total > ih ? 10 : 0), cw = iw / 2;
+    ui->bagScroll = sk_scroll(ui, ui->bagScroll, ui->bagCursor / 2 * rowH, rowH, total, ih);
     pd_clip(c, ix, iy, iw, ih);
-    for (int i = ui->bagScroll / z.row * 2; i < v->count; i++) {
-        const int cx = ix + i % 2 * cw, cy = iy + i / 2 * z.row - ui->bagScroll;
+    for (int i = ui->bagScroll / rowH * 2; i < v->count; i++) {
+        const int cx = ix + i % 2 * cw, cy = iy + i / 2 * rowH - ui->bagScroll;
         if (cy >= iy + ih) break;
         const struct bag_row* row = &v->rows[i];
         const int id = HIT_BAG_ROW + i;
         const bool pressed = ui->pressedId == id;
-        const struct sk_ink ink = sk_row_face(c, cx, cy, cw, z.row, i == ui->bagCursor || pressed,
+        const struct sk_ink ink = sk_row_face(c, cx, cy, cw, rowH, i == ui->bagCursor || pressed,
                                               pressed || (!ui->barFocus && !ui->pageStrip && !ui->bagAct));
-        pd_draw_item_icon(c, g, row->item.id, cx + 6, cy + (z.row - PD_ITEM_ICON) / 2, false);
+        pd_draw_item_icon(c, g, row->item.id, cx + 6, cy + (rowH - PD_ITEM_ICON) / 2, false);
         char fallback[16], qty[12] = "";
         const char* name = row->name;
         if (!*name) {
@@ -83,9 +83,9 @@ static void sk_bag(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* 
         }
         if (row->quantity) snprintf(qty, sizeof qty, "×%d", row->item.quantity);
         const int qw = *qty ? pd_text_sized_width(qty, z.num, 8) + 6 : 0;
-        sk_text(c, cx + inset, cy, z.row, cw - inset - 8 - qw, name, ink.text, ink.shadow, z.num);
-        if (*qty) sk_text_right(c, cx + cw - 8, cy, z.row, qw, qty, ink.value, ink.valueShadow, z.num);
-        const int top = cy < iy ? iy : cy, bottom = cy + z.row > iy + ih ? iy + ih : cy + z.row;
+        sk_text(c, cx + inset, cy, rowH, cw - inset - 8 - qw, name, ink.text, ink.shadow, z.num);
+        if (*qty) sk_text_right(c, cx + cw - 8, cy, rowH, qw, qty, ink.value, ink.valueShadow, z.num);
+        const int top = cy < iy ? iy : cy, bottom = cy + rowH > iy + ih ? iy + ih : cy + rowH;
         ui_add_scroll_hit(ui, cx, top, cw, bottom - top, id);
     }
     pd_unclip(c);

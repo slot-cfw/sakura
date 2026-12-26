@@ -50,8 +50,7 @@ static void sk_row(struct pd_ui* ui, struct pd_canvas* c, int row, const char* l
     if (y >= listBottom || y + sk.rowH <= listTop) return;
     const bool on = row >= 0 && (ui->pressedId == id || (ui->shoulderTabs && !ui->barFocus && ui->overlay == PD_OVERLAY_NONE && ui->settingsNavId == id));
     const struct pd_key* key = pd_style ? &pd_style->tabOpen : NULL;
-    if (on) pd_fill(c, sk.x, y, sk.w, sk.rowH, key ? key->low : PD_ROW_SELECTED);
-    else pd_fill(c, sk.x, y + sk.rowH - 1, sk.w, 1, PD_DIVIDER);
+    if (on) pd_chip_face(c, sk.x + 1, y + 1, sk.w - 2, sk.rowH - 2, true);
     const uint32_t ink = row < 0 ? PD_MUTED : on && key ? key->text : PD_LABEL;
     const uint32_t inkShadow = row < 0 ? PD_MUTED_SHADOW : on && key ? key->shadow : PD_LABEL_SHADOW;
     const uint32_t valueInk = row < 0 || (on && key) ? ink : PD_VALUE;

@@ -350,28 +350,28 @@ static bool sk_box_list(struct pd_ui* ui, struct pd_canvas* c, const struct pd_b
     const bool back = ui->pressedId == HIT_NO;
     pd_triangle(c, MARGIN + 9, CONTENT_Y + z.strip / 2 - 6, 6, PD_LEFT, pd_chip_text(back));
     sk_text(c, MARGIN + 24, CONTENT_Y, z.strip, w - 34, pd_tr("PC"), pd_chip_text(back), pd_chip_shadow(back), z.title);
-    const int f = pd_list_box(c, MARGIN, y, w, h), ix = MARGIN + f, iy = y + f, ih = h - 2 * f, total = b->boxCount * z.line;
+    const int f = pd_list_box(c, MARGIN, y, w, h), ix = MARGIN + f, iy = y + f, ih = h - 2 * f, rowH = sk_row_fit(z.line, ih), total = b->boxCount * rowH;
     const int iw = w - 2 * f - (total > ih ? 10 : 0), at = ui->focusId - HIT_BOX_PICK;
     static int seen = -1;
-    if (!ui->boxListOpen) ui->placesScroll = ui_scroll_to(0, ui->boxShown * z.line, z.line, ih);
-    else if (ui->focusId != seen && at >= 0 && at < b->boxCount) ui->placesScroll = ui_scroll_to(ui->placesScroll, at * z.line, z.line, ih);
+    if (!ui->boxListOpen) ui->placesScroll = ui_scroll_to(0, ui->boxShown * rowH, rowH, ih);
+    else if (ui->focusId != seen && at >= 0 && at < b->boxCount) ui->placesScroll = ui_scroll_to(ui->placesScroll, at * rowH, rowH, ih);
     ui->boxListOpen = true;
     seen = ui->focusId;
     ui->placesScroll = ui_clamp_scroll(ui->placesScroll, total, ih);
     ui->startId = HIT_BOX_PICK + ui->boxShown;
     ui_add_scroll_hit(ui, ix, iy, iw, ih, HIT_SCRIM);
     pd_clip(c, ix, iy, iw, ih);
-    for (int i = ui->placesScroll / z.line; i < b->boxCount; i++) {
-        const int ry = iy + i * z.line - ui->placesScroll, top = ry < iy ? iy : ry;
-        const int bottom = ry + z.line > iy + ih ? iy + ih : ry + z.line, id = HIT_BOX_PICK + i;
+    for (int i = ui->placesScroll / rowH; i < b->boxCount; i++) {
+        const int ry = iy + i * rowH - ui->placesScroll, top = ry < iy ? iy : ry;
+        const int bottom = ry + rowH > iy + ih ? iy + ih : ry + rowH, id = HIT_BOX_PICK + i;
         if (ry >= iy + ih) break;
         char text[16], name[32];
         const bool pressed = ui->pressedId == id;
-        const struct sk_ink ink = sk_row_face(c, ix, ry, iw, z.line, i == ui->boxShown || pressed, i == ui->boxShown || pressed);
+        const struct sk_ink ink = sk_row_face(c, ix, ry, iw, rowH, i == ui->boxShown || pressed, i == ui->boxShown || pressed);
         snprintf(text, sizeof text, "%d / %d", b->count[i], sk_box_slots(b));
         const int nw = pd_text_sized_width(text, z.num, 8);
-        sk_text(c, ix + 12, ry, z.line, iw - 36 - nw, sk_box_name(b, i, name, sizeof name), ink.text, ink.shadow, z.title);
-        sk_text_right(c, ix + iw - 12, ry, z.line, nw, text, ink.muted, ink.mutedShadow, z.num);
+        sk_text(c, ix + 12, ry, rowH, iw - 36 - nw, sk_box_name(b, i, name, sizeof name), ink.text, ink.shadow, z.title);
+        sk_text_right(c, ix + iw - 12, ry, rowH, nw, text, ink.muted, ink.mutedShadow, z.num);
         ui_add_scroll_hit(ui, ix, top, iw, bottom - top, id);
     }
     pd_unclip(c);
