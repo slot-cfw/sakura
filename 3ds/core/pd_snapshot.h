@@ -105,7 +105,7 @@ struct pd_snapshot {
     int partyCount;
     struct pd_mon party[PD_PARTY_SIZE];
     bool asksRight; // a double: the game is asking for your right Pokemon's command (battlers[2])
-    bool inBattle, isDouble, isTrainer;
+    bool inBattle, isDouble, isTrainer, isMulti;
     enum pd_battle_state battleState;
     struct pd_battle_mon battlers[4]; // by battler position; species 0 = none
     // The FOE TEAM (trainer battles): gEnemyParty in order, the one out

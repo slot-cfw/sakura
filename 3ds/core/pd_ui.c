@@ -277,7 +277,7 @@ void pd_ui_update(struct pd_ui* ui, const struct pd_snapshot* s) {
         ui->lastFoeActive = s->foeActive;
         ui->lastFoeNext = s->foeNext;
     }
-    if (ui->foeSelected >= s->foeCount) ui->foeSelected = -1;
+    if (ui->foeSelected >= (s->isDouble && s->foeCount < 2 ? 2 : s->foeCount)) ui->foeSelected = -1;
     if (ui->summarySlot >= s->partyCount) ui->summarySlot = -1;
     if (ui->summarySlot < 0 && !(ui->tab == PD_TAB_BOXES && ui->boxSummary >= 0)) ui->summaryMove = -1, ui->summaryCenter = 0;
 }
@@ -1479,6 +1479,10 @@ bool pd_ui_back(struct pd_ui* ui) {
     }
     if (ui->overlay != PD_OVERLAY_NONE) {
         ui->overlay = PD_OVERLAY_NONE;
+        return true;
+    }
+    if (ui->tab == PD_TAB_BATTLE && ui->battleWide && ui->battleAiming && !ui->barFocus) {
+        ui_press(ui, HIT_BATTLE_CANCEL);
         return true;
     }
     if (ui->tab == PD_TAB_SETTINGS && ui->settingsPage) return pd_ui_settings_page_back(ui);

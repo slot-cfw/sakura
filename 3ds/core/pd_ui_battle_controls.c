@@ -597,6 +597,12 @@ bool ui_battle_controls_act(struct pd_ui* ui, int id, const struct pd_snapshot* 
         return true;
     }
     if (ui->tab != PD_TAB_BATTLE || !b) return false;
+    b->pairs = s && s->isDouble;
+    ui_battle_order(ui, id, s);
+    if (id == HIT_BATTLE_AIM || id == HIT_BATTLE_AIM + 1) {
+        pd_binput_target(b, id == HIT_BATTLE_AIM ? 3 : PD_POS_OPPONENT_LEFT);
+        return true;
+    }
     // A slot of the POKéMON pane: fainted ones, eggs and the one that's out can't be picked (canSendIn).
     if (id >= HIT_SLOT && id < HIT_SLOT + PD_PARTY_SIZE) {
         int i = id - HIT_SLOT;

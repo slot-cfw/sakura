@@ -813,7 +813,8 @@ struct pd_ui {
     int dexScroll, dexOpen, dexNational;
     bool bagGrid, dexSplit, pageFollow, monPage, boxGrid, boxPlacing, boxListOpen, mapSide, partyCards, partyMoving;
     bool partyDragging, battleWide, battleSendIn, battleOnStrip;
-    int battleTab, battleCursor, battlePick;
+    int battleTab, battleCursor, battlePick, battleAim, battleAsked;
+    bool battleAiming, battleStay, battleFinal;
     int partyHeld, partyDragTo, partyDragX, partyDragY, partyPress, partySettle, partySettleFrom, partySettleTo;
     int monScroll, boxCursor;
     int bagCursor, bagCursorPocket, bagRowCount, dexCursor, dexPaneKey, pageStrip, pageTab;

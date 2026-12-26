@@ -27,7 +27,23 @@
 #define GB_HOLD_TAIL_FRAMES 20  // white, then the battle back: ~8 frames on Yellow, ~14 on Crystal
 #define SETTLE_FRAMES 20        // a real cursor move starts a palette fade that eats presses (Unbound's move screen)
 
+#define MAX_TARGET_PRESSES 8
+#define TARGET_TIMEOUT_FRAMES 120
+
 enum { SWITCH_WAIT_MENU, SWITCH_NAVIGATE, SWITCH_CONFIRM, SWITCH_WAIT_CLOSE };
+
+static uint32_t target_cursor(const struct pd_game* g) {
+    const uint32_t at = g->cfg ? (g->cfg->handleInputChooseTarget & ~1u) - 0x08000000u : 0;
+    if (!g->rom || !g->cfg || !g->cfg->handleInputChooseTarget || (at & 1) || (size_t) at + 0x480 > g->romSize) return 0;
+    for (uint32_t o = at; o < at + 0x40; o += 2) {
+        const unsigned op = g->rom[o] | g->rom[o + 1] << 8;
+        if (op >> 11 != 9) continue;
+        const uint8_t* p = g->rom + ((o + 4) & ~3u) + (op & 255) * 4;
+        const uint32_t v = p[0] | p[1] << 8 | p[2] << 16 | (uint32_t) p[3] << 24;
+        if (v >> 24 == 2 || v >> 24 == 3) return v;
+    }
+    return 0;
+}
 
 void pd_binput_init(struct pd_binput* b, const struct pd_game* g, pd_read_fn read, pd_write_fn write, void* ctx) {
     memset(b, 0, sizeof(*b));
@@ -39,7 +55,8 @@ void pd_binput_init(struct pd_binput* b, const struct pd_game* g, pd_read_fn rea
     b->write = write;
     b->ctx = ctx;
     b->pendingMove = -1;
-    b->pickCell = -1;
+    b->pickCell = b->target = -1;
+    b->targetCursor = b->gb ? 0 : target_cursor(g);
 }
 
 bool pd_binput_available(const struct pd_binput* b) {
@@ -78,7 +95,7 @@ static void press_and_settle(struct pd_binput* b, int bit) {
 }
 
 static bool exclusive(const struct pd_binput* b) {
-    return b->queueCount > 0 || b->framesLeft > 0 || b->switchTarget || b->runPresses > 0 || b->pickCell >= 0 || b->gbPickCell >= 0;
+    return b->queueCount > 0 || b->framesLeft > 0 || b->switchTarget || b->runPresses > 0 || b->pickCell >= 0 || b->gbPickCell >= 0 || b->target >= 0;
 }
 
 bool pd_binput_exclusive(const struct pd_binput* b) {
@@ -96,7 +113,7 @@ enum pd_battle_state pd_binput_state(const struct pd_binput* b) {
 
 void pd_binput_cancel(struct pd_binput* b) {
     b->queueCount = 0;
-    b->pickCell = b->gbPickCell = -1;
+    b->pickCell = b->gbPickCell = b->target = -1;
     pd_field_input_cancel(&b->field);
     b->pendingMove = -1;
     b->awaitingTarget = false;
@@ -166,6 +183,24 @@ static void drive_pick(struct pd_binput* b) {
     }
     if ((cur & 1) != (b->pickCell & 1)) press(b, b->pickCell & 1 ? PD_KEY_RIGHT : PD_KEY_LEFT);
     else press(b, (b->pickCell >> 1) > (cur >> 1) ? PD_KEY_DOWN : PD_KEY_UP);
+}
+
+static void drive_target(struct pd_binput* b) {
+    if (b->target < 0) return;
+    uint8_t cur = 0xFF, pos[4] = { 0, 1, 2, 3 };
+    if (b->state != PD_BATTLE_TARGET || ++b->targetFrames > TARGET_TIMEOUT_FRAMES || b->targetPresses >= MAX_TARGET_PRESSES ||
+        !b->read(b->ctx, b->targetCursor, &cur, 1) || cur > 3 || !b->read(b->ctx, b->cfg->battlerPositions, pos, sizeof pos)) {
+        b->target = -1;
+        return;
+    }
+    if (pos[cur] == b->target) {
+        b->target = -1;
+        press(b, PD_KEY_A);
+        return;
+    }
+    b->targetPresses++;
+    press(b, PD_KEY_LEFT);
+    enqueue(b, 0, CURSOR_FRAMES);
 }
 
 static void end_switch(struct pd_binput* b) {
@@ -262,7 +297,8 @@ static void drive_switch(struct pd_binput* b) {
             end_switch(b);
         } else {
             int key;
-            if (!b->cfg->partyMenuGrid) key = list_key(slot, want, count);
+            if (b->pairs && !b->cfg->partyMenuGrid) key = slot < want ? PD_KEY_DOWN : PD_KEY_UP;
+            else if (!b->cfg->partyMenuGrid) key = list_key(slot, want, count);
             else key = grid_key(slot, want, count);
             press(b, key);
             enqueue(b, 0, CURSOR_FRAMES);
@@ -479,9 +515,7 @@ static void watch_state(struct pd_binput* b) {
         }
     }
     if (b->pendingMove < 0) return;
-    // Doubles' battler-to-position mapping isn't handled (the app's PLAN.md): a pending move is dropped rather than
-    // fired into the partner's menu.
-    if (b->battler != 0) {
+    if (b->state != PD_BATTLE_BUSY && b->battler != b->pendingBattler) {
         b->pendingMove = -1;
         return;
     }
@@ -493,7 +527,7 @@ static void watch_state(struct pd_binput* b) {
             return;
         }
         pick_cell(b, move, true);
-        b->awaitingTarget = true;
+        b->awaitingTarget = !b->pairs;
     }
 }
 
@@ -550,10 +584,12 @@ uint32_t pd_binput_tick(struct pd_binput* b, bool* excl) {
     } else {
         b->state = pd_battle_state_read(b->cfg, b->read, b->ctx, &b->battler);
     }
+    if (b->state == PD_BATTLE_NONE || (b->state == PD_BATTLE_ACTION && !b->battler && !exclusive(b))) b->taken = 0;
     watch_state(b);
     // The closed-loop steps queue their next presses only once the last ones have played out.
     if (b->framesLeft <= 0 && b->queueCount == 0) {
         drive_pick(b);
+        drive_target(b);
         if (b->gb) drive_gb_pick(b);
         if (b->queueCount == 0 && b->gbPickCell < 0) {
             drive_switch(b);
@@ -615,6 +651,7 @@ void pd_binput_move(struct pd_binput* b, int index) {
     if (b->field.result == PD_FIELD_RUNNING) return;
     if (b->state == PD_BATTLE_ACTION) {
         b->pendingMove = index;
+        b->pendingBattler = b->battler;
         action_pick(b, PD_ACT_FIGHT);
     } else if (b->gb) {
         b->pendingMove = -1;
@@ -622,8 +659,14 @@ void pd_binput_move(struct pd_binput* b, int index) {
     } else {
         b->pendingMove = -1;
         pick_cell(b, index, true);
-        b->awaitingTarget = true;
+        b->awaitingTarget = !b->pairs;
     }
+}
+
+void pd_binput_target(struct pd_binput* b, int position) {
+    if (b->driver || b->gb || b->state != PD_BATTLE_TARGET || !b->targetCursor || pd_binput_busy(b)) return;
+    b->target = position;
+    b->targetPresses = b->targetFrames = 0;
 }
 
 void pd_binput_switch(struct pd_binput* b, uint32_t personality, int slot) {
@@ -639,6 +682,7 @@ void pd_binput_switch(struct pd_binput* b, uint32_t personality, int slot) {
     b->gbForced = b->gbSwitchPressed = false;
     b->gbAPresses = 0;
     b->switchTarget = personality;
+    if (b->pairs && !b->battler) b->taken = personality;
     uint32_t there = 0;
     b->switchRecorded = !b->gb && slot >= 0 && slot < PD_PARTY_SIZE && b->cfg->monStride >= (int) sizeof b->switchRecord &&
         b->read(b->ctx, b->cfg->playerParty + (uint32_t) (slot * (uint32_t) b->cfg->monStride), b->switchRecord,

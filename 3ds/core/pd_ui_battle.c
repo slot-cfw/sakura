@@ -853,7 +853,7 @@ void ui_battle_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* 
         ui_notice(c, "NO BATTLE", "A battle opens this tab by itself,", "and its end takes you back.");
         return;
     }
-    if (sk_battle_shown(ui, c, g, s)) {
+    if (sk_battle_shown(ui, c, g)) {
         sk_battle(ui, c, &data, s);
         return;
     }

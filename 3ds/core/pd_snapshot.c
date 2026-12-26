@@ -16,6 +16,7 @@
 #define SAVEBLOCK2_GENDER_OFF 8
 #define BATTLE_TYPE_DOUBLE 0x0001
 #define BATTLE_TYPE_TRAINER 0x0008
+#define BATTLE_TYPE_MULTI 0x0040
 #define MAX_MONEY 999999
 
 static uint16_t u16(const uint8_t* b) {
@@ -557,16 +558,19 @@ void pd_snapshot_read(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn
     uint8_t flags = 0;
     read(ctx, cfg->gMain + (cfg->inBattleOff ? cfg->inBattleOff : 0x439), &flags, 1);
     s->inBattle = (flags & 0x02) != 0;
-    s->battleState = pd_battle_state_read(cfg, read, ctx, NULL);
+    int asking = 0;
+    s->battleState = pd_battle_state_read(cfg, read, ctx, &asking);
     if (s->inBattle) {
         uint32_t type = 0;
         read_u32(read, ctx, cfg->battleTypeFlags, &type);
         s->isDouble = (type & BATTLE_TYPE_DOUBLE) != 0;
         s->isTrainer = (type & BATTLE_TYPE_TRAINER) != 0;
+        s->isMulti = s->isDouble && (type & BATTLE_TYPE_MULTI);
         uint8_t n = 4, pos[4] = {0, 1, 2, 3};
         read(ctx, cfg->battlersCount, &n, 1);
         if (n < 1 || n > 4) n = 4;
         read(ctx, cfg->battlerPositions, pos, 4);
+        s->asksRight = s->isDouble && s->battleState >= PD_BATTLE_ACTION && pos[asking] == 2;
         const struct pd_battle_layout* bl = cfg->battleLayout ? cfg->battleLayout : &pd_battle_layout_vanilla;
         uint8_t mons[4 * BATTLE_MON_MAX];
         int foeBattler = -1;

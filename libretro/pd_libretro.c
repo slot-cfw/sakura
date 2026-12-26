@@ -3360,6 +3360,29 @@ static void wings_sync(void) {
             !(companion && !dualOn && !companion_window()) && !(quickOpen && !PD_BE_IS_GBA());
 }
 
+static bool battle_orders(void) {
+  static int quiet, settled;
+  if (!companion || dualOn || !battleInputOn || !ui_sakura(&host) || ui.tab != PD_TAB_BATTLE)
+    ui.battleStay = false;
+  if (!ui.battleStay || pd_binput_busy(&gameInput)) {
+    quiet = settled = 0;
+    return ui.battleStay;
+  }
+  const enum pd_battle_state state = pd_binput_state(&gameInput);
+  if (state >= PD_BATTLE_ACTION) {
+    quiet = 0;
+    if (++settled > 6) {
+      ui.battleStay = false;
+      snapshot();
+    }
+    return ui.battleStay;
+  }
+  settled = 0;
+  if (state == PD_BATTLE_NONE || ++quiet > (ui.battleFinal ? 8 : 60))
+    companion = ui.battleStay = false;
+  return ui.battleStay;
+}
+
 static int want_canvas(void) {
   if ((companion && !dualOn && !companion_window()) || (quickOpen && !PD_BE_IS_GBA()))
     return CANVAS_MENU;
@@ -7334,10 +7357,11 @@ RETRO_API void retro_run(void) {
     steady_tick(ff, runs);
   }
   ffShown = ff;
-  if (battleInputOn && companion && pd_binput_busy(&gameInput))
+  const bool ordering = battle_orders();
+  if (battleInputOn && companion && !ordering && pd_binput_busy(&gameInput))
     companion = false; // The native battle / Bag / party resumes with the selected action.
   // The companion as a window or on a second screen keeps the game running (its keys stay the companion's while focused).
-  const bool companionRuns = companion && (dualOn || companion_window());
+  const bool companionRuns = companion && (dualOn || ordering || companion_window());
   // A closed companion's button still held: no game frame runs until it's let go.
   if (companionClosing && (companionBtn < 0 || !(held & 1u << companionBtn)))
     companionClosing = false;
@@ -7438,7 +7462,7 @@ RETRO_API void retro_run(void) {
   }
 
   const bool nuzSample = nuzOn && nuzSupported && frames % 10 == 0;
-  if (!snap.valid || (companion && !wasCompanion) ||
+  if (!snap.valid || (companion && !wasCompanion) || (ordering && frames % 2 == 0) ||
       (!companion && frames % (wingsOn || dualOn ? 12 : 30) == 0) || nuzSample)
     snapshot();
   // On dual-screen hosts, entering a battle returns controller focus to the game automatically (like Android).

@@ -62,6 +62,10 @@ struct pd_binput {
 
     bool awaitingTarget;
 
+    bool pairs;
+    int pendingBattler, target, targetPresses, targetFrames;
+    uint32_t targetCursor, taken;
+
     uint32_t switchTarget; // the Pokémon's personality; 0 = no switch running
     uint8_t switchRecord[80]; // its box record at the pick: a Ninjask and its Shedinja share a personality
     bool switchRecorded;
@@ -101,6 +105,7 @@ enum pd_field_request { PD_FIELD_BAG, PD_FIELD_ITEM, PD_FIELD_USE, PD_FIELD_HEAL
 bool pd_binput_field_start(struct pd_binput* b, enum pd_field_request request, unsigned item, unsigned slot);
 void pd_binput_action(struct pd_binput* b, enum pd_battle_action action);
 void pd_binput_move(struct pd_binput* b, int index);
+void pd_binput_target(struct pd_binput* b, int position);
 // [slot]: its place in the party now, or -1.
 void pd_binput_switch(struct pd_binput* b, uint32_t personality, int slot);
 void pd_binput_back(struct pd_binput* b);

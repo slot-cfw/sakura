@@ -177,6 +177,7 @@ enum {
     HIT_BATTLE_UNDO = 3040, // UNDO TURN
     HIT_BATTLE_BALL = 3041, // LAST BALL
     HIT_BATTLE_TAB = 3042,
+    HIT_BATTLE_AIM = 3045,
     HIT_STATE_SLOT = 3050, // + slot
     HIT_STATE_SAVE = 3070,
     HIT_STATE_LOAD = 3071,
@@ -472,6 +473,7 @@ bool ui_gen5_style(const struct pd_ui* ui, const struct pd_game* g);
 // BATTLE INFO on (INFO, SUGGESTIONS and the move ratings), and the ratings with BATTLE HINTS too.
 bool ui_battle_info_on(const struct pd_ui* ui);
 void ui_battle_start(struct pd_ui* ui);
+void ui_battle_order(struct pd_ui* ui, int id, const struct pd_snapshot* s);
 bool ui_battle_step(struct pd_ui* ui, int dir);
 bool ui_battle_hints_on(const struct pd_ui* ui);
 // The battle's touch input is there for a single battle (whatever the game waits for now).
