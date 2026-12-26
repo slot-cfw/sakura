@@ -7,6 +7,8 @@
 #include <string.h>
 #include <time.h>
 
+#include "pd_card.h"
+#include "pd_hunt.h"
 #include "pd_sakura.h"
 #include "pd_ui_internal.h"
 #include "pd_tr.h"
@@ -1378,7 +1380,10 @@ static void hud_page(struct pd_ui* ui, struct pd_canvas* c) {
 }
 
 // MoreScreen: every tab this game has off the bar as an app tile, a line, and the way to SETTINGS' page for it.
+#include "pd_sakura_more.inc"
+
 void ui_more_page(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g) {
+    if (sk_more(ui, c, g)) return;
     // MoreScreen.kt: square tiles across the whole width with one gap everywhere (between tiles and round the grid), a rule,
     // then the line left of TAB BAR. Tiles are a tab chip's frame, lighter (TILE_LIGHTEN / TILE_LOW), still two-tone.
     enum pd_tab more[UI_BAR_CHOICES];

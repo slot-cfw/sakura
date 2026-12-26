@@ -1,6 +1,7 @@
 #include "../core/pd_area_map.h"
 #include "../core/pd_boxes.h"
 #include "../core/pd_dex.h"
+#include "../core/pd_guide.h"
 #include "../core/pd_settings.h"
 #include "../core/pd_spoilers.h"
 #include "../core/pd_tables.h"
@@ -339,8 +340,8 @@ static bool page(int dx, int dy, bool a) {
     return kept;
 }
 
-static bool place(int dx, bool a, bool select) {
-    const bool kept = pd_ui_place_control(&ui, dx, a, select);
+static bool place(int dx, int dy, bool a, bool select) {
+    const bool kept = pd_ui_place_control(&ui, dx, dy, a, select);
     draw();
     return kept;
 }
@@ -412,15 +413,36 @@ static void test_party(int w, int h, bool dark) {
     shot("mon-egg");
     assert(page(0, -1, false) && ui.summarySlot == 4);
     tap(HIT_SUMMARY_PC);
-    assert(ui.boxPlacing && ui.overlay == PD_OVERLAY_NONE && ui.action == PD_ACTION_NONE && !hit(HIT_BOX_SLOT));
+    assert(ui.boxPlacing && ui.overlay == PD_OVERLAY_NONE && ui.action == PD_ACTION_NONE && hit(HIT_BOX_SLOT));
+    const int empty = ui.boxPlaceAt;
+    assert(empty == 7);
     shot("place");
-    assert(place(1, false, false) && ui.boxShown == 1);
+    assert(place(1, 0, false, false) && ui.boxPlaceAt == 8 && !ui.boxShown);
+    while (ui.boxPlaceAt < 24) assert(place(0, 1, false, false));
+    shot("place-slot");
+    assert(!place(0, 1, false, false) && ui.boxPlaceAt == 26 && ui.boxPlacing);
+    ui.barFocus = true;
+    draw();
+    shot("place-bar");
+    ui.barFocus = false;
+    assert(place(0, 0, true, false) && ui.action == PD_ACTION_BOX_DEPOSIT && ui.boxTargetSlot == 26);
+    ui.action = PD_ACTION_NONE;
+    while (ui.boxPlaceAt >= 6) assert(place(0, -1, false, false));
+    assert(place(0, 0, true, false) && ui.action == PD_ACTION_BOX_SWAP && ui.boxSlot == ui.boxPlaceAt && ui.boxPartySlot == 4);
+    ui.action = PD_ACTION_NONE;
+    shot("place-swap");
+    assert(place(0, -1, false, false) && ui.pageStrip == 2 && place(0, 1, false, false) && !ui.pageStrip);
+    tap(HIT_BOX_SLOT + 20);
+    assert(ui.boxPlaceAt == 20 && ui.action == PD_ACTION_NONE && ui.boxPlacing);
+    assert(place(0, -1, false, false) && ui.boxPlaceAt == 14 && place(0, -1, false, false) && place(0, -1, false, false) && place(0, -1, false, false));
+    assert(place(1, 0, false, false) && ui.pageStrip == 3 && place(0, 0, true, false) && ui.boxShown == 1 && place(0, 1, false, false));
     boxes.shown = 1;
     memset(boxes.has, 1, sizeof boxes.has);
     boxes.count[1] = PD_BOX_SLOTS;
     for (int i = 0; i < PD_BOX_SLOTS; i++) boxes.mons[i] = mon("MARILL", "MARILL", 9, 9, 9);
     draw();
-    assert(!hit(HIT_SUMMARY_PC) && place(0, true, false) && ui.action == PD_ACTION_NONE);
+    assert(hit(HIT_SUMMARY_PC) && place(0, 0, true, false) && ui.action == PD_ACTION_BOX_SWAP);
+    ui.action = PD_ACTION_NONE;
     shot("place-full");
     assert(pd_ui_back(&ui) && ui.summarySlot == 4);
     draw();
@@ -430,12 +452,12 @@ static void test_party(int w, int h, bool dark) {
     boxes.shown = 2;
     memset(boxes.has, 0, sizeof boxes.has);
     draw();
-    assert(place(0, false, true) && ui.overlay == PD_OVERLAY_PICK_BOX && hit(HIT_BOX_PICK)->h >= 28 && ui.startId == HIT_BOX_PICK + 2);
+    assert(place(0, 0, false, true) && ui.overlay == PD_OVERLAY_PICK_BOX && hit(HIT_BOX_PICK)->h >= 28 && ui.startId == HIT_BOX_PICK + 2);
     shot("box-pick");
     tap(HIT_NO);
     assert(ui.overlay == PD_OVERLAY_NONE && ui.boxPlacing && ui.boxShown == 2);
     ui.boxShown = 13;
-    assert(place(0, false, true) && hit(HIT_BOX_PICK + 13) && !hit(HIT_BOX_PICK) && ui.placesScroll > 0);
+    assert(place(0, 0, false, true) && hit(HIT_BOX_PICK + 13) && !hit(HIT_BOX_PICK) && ui.placesScroll > 0);
     assert(hit(HIT_BOX_PICK + 13)->w > w * 9 / 10 && hit(HIT_BOX_PICK + 13)->h >= 28);
     shot("box-pick-end");
     const struct pd_hit* row = hit(HIT_BOX_PICK + 12);
@@ -455,13 +477,13 @@ static void test_party(int w, int h, bool dark) {
     draw();
     assert(pd_ui_top_tab(&ui, -1) && ui.boxShown == 6 && pd_ui_top_tab(&ui, 1));
     draw();
-    assert(place(0, true, false) && ui.action == PD_ACTION_BOX_DEPOSIT && ui.boxTarget == 7 && ui.boxPartySlot == 4 && ui.boxPlacing);
+    assert(place(0, 0, true, false) && ui.action == PD_ACTION_BOX_DEPOSIT && ui.boxTarget == 7 && ui.boxTargetSlot == 0 && ui.boxPartySlot == 4 && ui.boxPlacing);
     snprintf(ui.boxMessage, sizeof ui.boxMessage, "Not now.");
     draw();
     assert(ui.monPage && page(0, 0, true) && !*ui.boxMessage && ui.boxPlacing);
     ui.action = PD_ACTION_NONE;
     ui.summarySlot = -1;
-    assert(place(0, true, false) && ui.action == PD_ACTION_NONE && !ui.boxDepositing && hit(HIT_SLOT));
+    assert(place(0, 0, true, false) && ui.action == PD_ACTION_NONE && !ui.boxDepositing && hit(HIT_SLOT));
     assert(ui.summarySlot < 0);
     ui.focusId = HIT_SLOT + 1;
     ui.action = PD_ACTION_NONE;
@@ -661,6 +683,139 @@ static void test_map(int w, int h, bool dark) {
     shot("places");
 }
 
+static bool guide(int dx, int dy, bool a) {
+    const bool kept = pd_ui_guide_wide_control(&ui, dx, dy, a, false);
+    draw();
+    return kept;
+}
+
+static void open_guide(int w, int h, bool dark) {
+    start(w, h, PD_TAB_GUIDE, dark);
+    snap.mapGroup = 0;
+    snap.mapNum = 21;
+    snap.mapsec = 21;
+    snap.flagsOk = true;
+    draw();
+}
+
+static void test_guide(int w, int h, bool dark) {
+    open_guide(w, h, dark);
+    assert(ui.overlay == PD_OVERLAY_GUIDE_NOTICE && ui.guideNoticeConfirm && hit(HIT_NOTICE_OK)->h >= 30);
+    shot("guide-notice");
+    ui.moreOpened = true;
+    assert(pd_ui_back(&ui) && ui.overlay == PD_OVERLAY_MORE);
+    ui.overlay = PD_OVERLAY_NONE;
+    ui.tab = PD_TAB_GUIDE;
+    draw();
+    tap(HIT_NOTICE_OK);
+    assert(ui.guideWide && ui.overlay == PD_OVERLAY_NONE && ui.guidePageCount == 5 && hit(HIT_GUIDE_ROW + ui.guideRowFocus)->h >= 30);
+    const int first = ui.guideRowFocus;
+    ui.wildPinOffered = true;
+    draw();
+    shot("guide-here");
+    assert(hit(HIT_GUIDE_PIN + first)->w >= 40);
+    tap(HIT_GUIDE_PIN + first);
+    assert(ui.action == PD_ACTION_WILD_PIN && ui.guideRowFocus == first);
+    ui.action = PD_ACTION_NONE;
+    assert(guide(0, -1, false) && ui.pageStrip == 6 && guide(0, 0, true) && settings.wildUncaught && guide(0, 0, true) && !settings.wildUncaught);
+    assert(pd_ui_guide_wide_control(&ui, 0, 0, false, true) && settings.wildUncaught && pd_ui_guide_wide_control(&ui, 0, 0, false, true));
+    draw();
+    assert(guide(0, -1, false) && ui.pageStrip == 1 && guide(0, 1, false) && ui.pageStrip == 6 && guide(0, 1, false) && !ui.pageStrip);
+    int count = 0;
+    while (guide(0, 1, false)) {
+        const struct pd_hit* row = hit(HIT_GUIDE_ROW + ui.guideRowFocus);
+        assert(row && ++count < 200);
+    }
+    assert(count > 5);
+    for (int i = 0; i < count; i++) assert(guide(0, -1, false) && !ui.pageStrip);
+    assert(ui.guideRowFocus == first);
+
+    assert(pd_ui_top_tab(&ui, 1));
+    draw();
+    for (int i = 0; i < 6; i++) draw();
+    assert(ui.guidePage == 1 && ui.guideSettled && !ui.guideBoss);
+    const int boss = ui.guideRowFocus;
+    shot("guide-boss");
+    assert(guide(0, 0, true) && ui.guideShown[0] == 1 && guide(0, 0, true) && ui.guideShown[0] == 2);
+    assert(guide(1, 0, false) && ui.guideRowFocus == boss + 1 && guide(0, 0, true) && ui.guideShown[1] == 1 && ui.guideShown[0] == 2);
+    shot("guide-boss-shown");
+    tap(HIT_GUIDE_ROW + boss);
+    assert(!ui.guideShown[0] && ui.guideRowFocus == boss);
+    const struct pd_hit list = *hit(HIT_GUIDE_LIST);
+    const int x = list.x + 20, y = list.y + list.h - 30;
+    for (int i = 0; i <= 8; i++) {
+        pd_ui_touch(&ui, x, y - i * 8, true);
+        draw();
+    }
+    shot("guide-boss-swipe");
+    pd_ui_touch(&ui, x, y - 64, false);
+    for (int i = 0; i < 12; i++) draw();
+    assert(ui.guideBoss == 1 && ui.guideSettled && !ui.guideShown[0]);
+    pd_ui_touch(&ui, x, y, true);
+    pd_ui_touch(&ui, x, y - 12, true);
+    draw();
+    pd_ui_touch(&ui, x, y - 12, false);
+    for (int i = 0; i < 12; i++) draw();
+    assert(ui.guideBoss == 1 && ui.guideSettled);
+    const struct pd_guide* gd = pd_guide_for(&game);
+    for (int i = 0; i < gd->bossCount && i < 7; i++) snap.flags[gd->bosses[i].doneFlag >> 3] |= 1 << (gd->bosses[i].doneFlag & 7);
+    pd_ui_guide_reset(&ui);
+    draw();
+    assert(gd->bossCount > 9 && !pd_boss_done(&gd->bosses[7], &snap) && pd_boss_done(&gd->bosses[6], &snap));
+    int bosses = 1, most = 0;
+    for (;;) {
+        const int was = ui.guideBoss;
+        int cards = 0;
+        for (int i = 0; i < 6; i++) cards += hit(HIT_GUIDE_ROW + ui.guideRowFocus + i) != NULL;
+        if (cards > most) {
+            most = cards;
+            assert(guide(0, 0, true) && guide(0, 0, true));
+            char name[24];
+            snprintf(name, sizeof name, "guide-boss-%d", cards);
+            shot(name);
+        }
+        if (!guide(0, 1, false)) break;
+        for (int i = 0; i < 12; i++) draw();
+        if (ui.guideBoss != was) bosses++;
+        assert(ui.guideSettled && bosses < 60);
+    }
+    assert(bosses > 2 && most > 4);
+    for (int i = 0; i < 200 && !ui.pageStrip; i++) guide(0, -1, false);
+    assert(ui.pageStrip == 2 && !ui.guideBoss && guide(1, 0, false) && ui.guidePage == 2 && ui.pageStrip == 3);
+    shot("guide-tips");
+    assert(guide(0, 1, false) && !ui.pageStrip);
+    for (int i = 0; i < 2; i++) assert(pd_ui_top_tab(&ui, 1));
+    draw();
+    assert(ui.guidePage == 4 && guide(0, 1, false));
+    assert(guide(0, 0, true) && ui.guideOpen == ui.guideRowFocus && ui.guideLevel == 1 && guide(0, 0, true) && ui.guideLevel == 2);
+    shot("guide-stuck");
+    assert(pd_ui_back(&ui) && ui.guideOpen < 0);
+    ui.guidePage = 3;
+    pd_ui_guide_reset(&ui);
+    draw();
+    shot("guide-where");
+}
+
+static void test_more(int w, int h, bool dark) {
+    start(w, h, PD_TAB_PARTY, dark);
+    host.nuzlockeSupported = host.nuzlockeOn = host.huntSupported = true;
+    snap.mapsec = 21;
+    ui.overlay = PD_OVERLAY_MORE;
+    ui.focusId = HIT_OPTION;
+    draw();
+    assert(ui.moreTiles && hit(HIT_OPTION)->h >= 60 && !hit(HIT_MORE_TAB_BAR));
+    shot("more");
+    const int count = pd_ui_tab_menu_count(&ui);
+    for (int i = 0; i < count; i++) assert(hit(HIT_OPTION + i));
+    settings.tabBar = 1 << PD_TAB_PARTY;
+    draw();
+    assert(pd_ui_tab_menu_count(&ui) > count);
+    for (int i = 0; i < pd_ui_tab_menu_count(&ui); i++) assert(hit(HIT_OPTION + i)->h >= 34);
+    shot("more-all");
+    tap(HIT_OPTION + 1);
+    assert(ui.overlay != PD_OVERLAY_MORE && ui.moreOpened);
+}
+
 static bool top(int dir) {
     const bool moved = pd_ui_top_tab(&ui, dir);
     draw();
@@ -792,6 +947,8 @@ int main(int argc, char** argv) {
                 test_party(w, h, dark);
                 test_boxes(w, h, dark);
                 test_map(w, h, dark);
+                test_guide(w, h, dark);
+                test_more(w, h, dark);
             }
         }
         test_languages(w, h);

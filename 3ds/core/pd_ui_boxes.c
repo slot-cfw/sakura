@@ -307,10 +307,11 @@ bool ui_boxes_act(struct pd_ui* ui, int id, const struct pd_snapshot* s) {
         if (id < HIT_BOX_PICK || id >= HIT_BOX_PICK + PD_MAX_BOXES) return false;
         int box = id - HIT_BOX_PICK;
         ui->overlay = PD_OVERLAY_NONE;
-        if (ui->boxPlacing) ui->boxShown = box;
+        if (ui->boxPlacing) ui->boxShown = box, ui->boxPlaceAt = -1;
         else if (ui->boxDepositing) {
             ui->boxDepositing = false;
             ui->boxTarget = box;
+            ui->boxTargetSlot = -1;
             ui->boxPartySlot = ui->summarySlot;
             ui->action = PD_ACTION_BOX_DEPOSIT;
         } else {

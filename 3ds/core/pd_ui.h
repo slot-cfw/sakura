@@ -786,6 +786,7 @@ struct pd_ui {
     bool boxMoves;   // WITHDRAW / DEPOSIT / SWAP work here
     int boxShown, boxSlot, boxSummary, boxPartySlot, boxTarget;
     bool boxSwapPick, boxDepositing;
+    int boxPlaceAt, boxTargetSlot;
     char boxMessage[64];
     // A box slot under the stylus that can be dragged to another slot (from / to, -1 = nowhere), and the host's move.
     int boxDragFrom, boxDragTo;
@@ -863,6 +864,8 @@ struct pd_ui {
     int guidePage, guideScroll, guideOpen, guideLevel;
     bool guideController, guideFollow, guideNoticeConfirm, guideVerified;
     int guidePageCount, guidePageFocus, guideRowFocus, guideNoticeBit;
+    bool guideWide, guideSettled, guideDragged, nuzlockeRunning, moreTiles;
+    int guideBoss, guideShown[6];
     // TRAINER CARD: the side shown, a flip running (ms into it, 0 = none) and
     // the play time's blinking colon.
     bool cardBack, cardColon;
@@ -957,7 +960,8 @@ bool pd_ui_dex_split_control(struct pd_ui*, int dx, int dy, bool accept, bool se
 bool pd_ui_mon_control(struct pd_ui*, int dx, int dy, bool accept);
 bool pd_ui_boxes_control(struct pd_ui*, int dx, int dy, bool accept, bool select);
 bool pd_ui_party_hold(struct pd_ui*, int slot);
-bool pd_ui_place_control(struct pd_ui*, int dx, bool accept, bool select);
+bool pd_ui_place_control(struct pd_ui* ui, int dx, int dy, bool accept, bool select);
+bool pd_ui_guide_wide_control(struct pd_ui* ui, int dx, int dy, bool accept, bool filter);
 bool pd_ui_map_tile(int tx, int ty, int* x, int* y, int* w, int* h);
 int pd_ui_map_side(int* ids, int cap);
 // The tab bar's D-pad step: the key after / before `key` in `keys` (the tabs in the order they are drawn), the ends

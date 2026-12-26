@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1697] = {
+const struct pd_tr_entry pd_tr_table[1701] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM", NULL, NULL, NULL } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE", NULL, NULL, NULL } },
@@ -722,6 +722,7 @@ const struct pd_tr_entry pd_tr_table[1697] = {
     { "MEDICINE", { "MEDICINE", "SOINS", "MEDIZIN", NULL, "MEDICINAS", "REMÉDIOS", "REMÉDIOS", "くすり", "회복약", "药品" } },
     { "MEDIUM", { "MEDIUM", "MOYEN", "MITTEL", "MEDIO", "MEDIO", "MÉDIO", "MÉDIO", "ふつう", "중간", "中" } },
     { "MENU", { "MENU", NULL, "MENÜ", NULL, "MENÚ", NULL, NULL, "メニュー", "메뉴", "菜单" } },
+    { "MENU BUTTON", { "MENU BUTTON", "BOUTON MENU", "MENÜ-TASTE", "TASTO MENU", "BOTÓN MENÚ", "BOTÃO MENU", "BOTÃO MENU", "メニューボタン", "메뉴 버튼", "菜单按钮" } },
     { "MENU SPEED", { "MENU SPEED", "VITESSE MENUS", "MENÜTEMPO", "VELOCITÀ MENU", "VEL. MENÚS", "VEL. MENUS", "VEL. MENUS", "メニュー そくど", "메뉴 속도", "菜单速度" } },
     { "METHOD", { "METHOD", "MÉTHODE", "METHODE", "METODO", "MÉTODO", "MÉTODO", "MÉTODO", "ほうほう", "방법", "方式" } },
     { "MINIMAP", { "MINIMAP", "MINI-CARTE", "MINIKARTE", "MINIMAPPA", "MINIMAPA", "MINIMAPA", "MINIMAPA", "ミニマップ", "미니맵", "小地图" } },
@@ -1188,7 +1189,9 @@ const struct pd_tr_entry pd_tr_table[1697] = {
     { "SHINY ONLY", { "SHINY ONLY", "CHROMATIQUES", "NUR SCHILLERNDE", "SOLO CROMATICI", "SOLO VARIOCOLOR", "SÓ BRILHANTES", "SÓ BRILHANTES", "いろちがい だけ", "색이 다른 것만", "只看异色" } },
     { "SHOW", { "SHOW", "AFFICHER", "ZEIGEN", "MOSTRA", "MOSTRAR", "MOSTRAR", "MOSTRAR", "ひょうじ", "보이기", "显示" } },
     { "SHOW ALL", { "SHOW ALL", "TOUT AFFICHER", "ALLE ZEIGEN", "MOSTRA TUTTI", "MOSTRAR TODOS", "MOSTRAR TUDO", "MOSTRAR TUDO", "すべて ひょうじ", "모두 보기", "显示全部" } },
+    { "SHOW ANSWER", { "SHOW ANSWER", "VOIR LA RÉPONSE", "LÖSUNG ZEIGEN", "MOSTRA RISPOSTA", "VER RESPUESTA", "VER RESPOSTA", "VER RESPOSTA", "こたえを みる", "정답 보기", "显示答案" } },
     { "SHOW EVERYTHING", { "SHOW EVERYTHING", "TOUT MONTRER", "ALLES ZEIGEN", "MOSTRA TUTTO", "MOSTRAR TODO", "MOSTRAR TUDO", "MOSTRAR TUDO", "ぜんぶ みせる", "모두 보기", "全部显示" } },
+    { "SHOW HINT", { "SHOW HINT", "VOIR L'INDICE", "TIPP ZEIGEN", "MOSTRA INDIZIO", "VER PISTA", "VER DICA", "VER DICA", "ヒントを みる", "힌트 보기", "显示提示" } },
     { "SHOW IT", { "SHOW IT", "AFFICHER", "ZEIGEN", "MOSTRA", "MOSTRAR", "MOSTRAR", "MOSTRAR", "みせる", "보기", "显示" } },
     { "SHOWN", { "SHOWN", "AFFICHÉ", "SICHTBAR", "VISIBILE", "VISIBLE", "VISÍVEL", "VISÍVEL", "ひょうじ", "표시", "已显示" } },
     { "SIDE BARS", { "SIDE BARS", "BANDES LATÉRALES", "SEITENBALKEN", "BANDE LATERALI", "BANDAS LATERALES", "BARRAS LATERAIS", "BARRAS LATERAIS", "よこの おび", "옆 여백", "两侧区域" } },
@@ -1261,6 +1264,7 @@ const struct pd_tr_entry pd_tr_table[1697] = {
     { "SURF", { "SURF", NULL, "SURFER", NULL, NULL, "SURFE", "SURFE", NULL, NULL, NULL } },
     { "SURF SPEED", { "SURF SPEED", "VITESSE SURF", "SURFTEMPO", "VELOCITÀ SURF", "VEL. SURF", "VEL. SURFE", "VEL. SURF", "なみのり そくど", "파도타기 속도", "冲浪速度" } },
     { "SURFING", { "SURFING", "SURF", "SURFER", "SURF", "SURF", "SURFANDO", "A SURFAR", "なみのり", "파도타기", "冲浪" } },
+    { "SWAP", { "SWAP", "ÉCHANGER", "TAUSCHEN", "SCAMBIA", "CAMBIAR", "TROCAR", "TROCAR", "いれかえ", "전환", "对调" } },
     { "SWAP SCREENS", { "SWAP SCREENS", "INVERSER LES ÉCRANS", "BILDSCHIRME TAUSCHEN", "SCAMBIA SCHERMI", "INTERCAMBIAR PANTALLAS", "TROCAR TELAS", "TROCAR ECRÃS", "がめんを いれかえ", "화면 바꾸기", "对调屏幕" } },
     { "SWAPPED", { "SWAPPED", "INVERSÉS", "GETAUSCHT", "SCAMBIATI", "INVERTIDOS", "INVERTIDOS", "TROCADOS", NULL, NULL, NULL } },
     { "SWITCH", { "SWITCH", "ÉCHANGER", "TAUSCHEN", "SCAMBIA", "CAMBIAR", "TROCAR", "TROCAR", "いれかえ", "교체", "切换" } },
@@ -1701,4 +1705,4 @@ const struct pd_tr_entry pd_tr_table[1697] = {
     { "{0}'s Time Capsule isn't open: meet Bill in Ecruteak City, then come back the next day", { "{0}'s Time Capsule isn't open: meet Bill in Ecruteak City, then come back the next day", "La Capsule Temps de {0} n'est pas ouverte : rencontrez Léo à Rosalia, puis revenez le lendemain", "Die Zeitkapsel von {0} ist nicht offen: triff Bill in Teak City und komm am nächsten Tag wieder", "La Capsula del Tempo di {0} non è aperta: incontra Bill ad Amarantopoli e torna il giorno dopo", "La Cápsula del Tiempo de {0} no está abierta: conoce a Bill en Ciudad Iris y vuelve al día siguiente", "A Cápsula do Tempo de {0} não está aberta: encontre Bill em Ecruteak City e volte no dia seguinte", "A Cápsula do Tempo de {0} não está aberta: encontra o Bill em Ecruteak City e volta no dia seguinte", "{0}の タイムカプセルは まだ つかえません。 エンジュシティで マサキに あって、 つぎの ひに きてください", "{0}: 타임캡슐이 아직 열리지 않았어요. 인주시티에서 이수재를 만나고 다음 날 다시 오세요", "{0} 的时间胶囊还没开放：先在圆朱市见过正辉，第二天再来" } },
     { "{0}'s party is full", { "{0}'s party is full", "L'équipe de {0} est pleine", "Das Team von {0} ist voll", "La squadra di {0} è piena", "El equipo de {0} está lleno", "A equipe de {0} está cheia", "A equipe de {0} está cheia", "{0}の てもちは いっぱいです", "{0}의 파티가 가득 찼어요", "{0} 的队伍已满" } },
 };
-const int pd_tr_table_count = 1697;
+const int pd_tr_table_count = 1701;

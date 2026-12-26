@@ -7645,7 +7645,7 @@ RETRO_API void retro_run(void) {
       r = pd_box_swap(core, game.cfg, boxes.shown, ui.boxSlot, boxMon->personality, ui.boxPartySlot, partyMon->personality,
                       boxBusy);
     else if (ask == PD_ACTION_BOX_DEPOSIT && partyMon)
-      r = pd_box_deposit(core, game.cfg, ui.boxPartySlot, partyMon->personality, ui.boxTarget, boxBusy);
+      r = pd_box_deposit_at(core, game.cfg, ui.boxPartySlot, partyMon->personality, ui.boxTarget, ui.boxTargetSlot, boxBusy);
     const char *where = boxes.names[ask == PD_ACTION_BOX_DEPOSIT ? ui.boxTarget : boxes.shown];
     if (r != PD_BOX_DONE)
       snprintf(ui.boxMessage, sizeof ui.boxMessage, "%s", pd_box_outcome_text(r));

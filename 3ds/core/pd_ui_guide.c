@@ -15,6 +15,8 @@
 #include "pd_guide.h"
 #include "pd_randomized.h"
 #include "pd_tables.h"
+#include "pd_icon.h"
+#include "pd_sakura.h"
 #include "pd_ui_internal.h"
 
 #define CHIP_H 22
@@ -36,12 +38,16 @@ struct view_entry {
     bool wild, toggle; // a wild POKéMON of HERE; NOT CAUGHT's own row (wild_filter)
     int pinSpecies, pinMethod; // WILD PIN: the row's PIN pins this species on this method (pinSpecies 0: no PIN)
     int spoilSpecies; // SPOILERS on HIDE: the row names this unseen species once open to its answer, and it stays shown
+    bool boss, unseen;
+    int species, low, high, share;
+    struct pd_team_mon mon;
     int revealSteps; // cached when an adapter owns the hint and answer text
 };
 
 struct view_section {
     char heading[56], note[160];
     int first, count;
+    bool boss;
 };
 
 enum page_kind { PAGE_HERE, PAGE_BOSS, PAGE_STATIC, PAGE_WHERE };
@@ -65,6 +71,7 @@ static struct view_section* add_section(const char* heading, const char* note) {
     snprintf(v->note, sizeof(v->note), "%s", note ? note : "");
     v->first = entryCount;
     v->count = 0;
+    v->boss = false;
     return v;
 }
 
@@ -283,10 +290,13 @@ static void build_here(const struct pd_ui* ui, const struct pd_game* g, const st
             }
             e->owned = caught_species(g, s, w->species);
             e->wild = true;
+            e->low = w->minLv, e->high = w->maxLv, e->share = w->pct;
             if (pin >= 0) e->pinSpecies = w->species, e->pinMethod = pin;
             if (seen_species(g, s, w->species)) {
                 snprintf(e->title, sizeof(e->title), "%s", name);
+                e->species = w->species;
             } else {
+                e->unseen = true;
                 snprintf(e->title, sizeof(e->title), "???");
                 snprintf(e->answerBuf, sizeof(e->answerBuf), "%s", name);
                 e->answer = e->answerBuf;
@@ -442,9 +452,12 @@ void pd_ui_guide_boss_note(char* note, size_t size, const char* place, int count
 
 // A boss team's members, one entry each: level, then types as the hint, then species, moves and item as the answer.
 static void team_entries(const struct pd_game* g, const struct pd_team_mon* team, int n) {
+    if (sectionCount) sections[sectionCount - 1].boss = true;
     for (int i = 0; i < n; i++) {
         struct view_entry* e = add_entry();
         if (!e) break;
+        e->boss = true;
+        e->mon = team[i];
         snprintf(e->title, sizeof(e->title), pd_tr("POKéMON %d"), i + 1);
         snprintf(e->detail, sizeof(e->detail), "LV%d", team[i].level);
         int t1, t2;
@@ -759,6 +772,8 @@ static int draw_pages(struct pd_ui* ui, struct pd_canvas* c, const char* const* 
     return colW;
 }
 
+#include "pd_sakura_guide.inc"
+
 static void guide_content(struct pd_ui* ui, struct pd_canvas* c, int colW) {
     int x=MARGIN+colW+4, w=c->w-MARGIN-x;
     int f=pd_list_box(c,x,CONTENT_Y,w,c->h-CONTENT_Y-MARGIN);
@@ -771,6 +786,9 @@ void pd_ui_guide_reset(struct pd_ui* ui) {
     ui->guidePageFocus = ui->guidePage;
     ui->guideScroll = ui->guideLevel = 0;
     ui->guideFollow = false;
+    ui->guideBoss = 0;
+    ui->guideSettled = ui->guideDragged = false;
+    memset(ui->guideShown, 0, sizeof ui->guideShown);
 }
 
 static void guide_begin(struct pd_ui* ui, int count, int noticeBit, bool verified) {
@@ -783,7 +801,7 @@ static void guide_begin(struct pd_ui* ui, int count, int noticeBit, bool verifie
     }
     if (ui->guidePageFocus >= count) ui->guidePageFocus = ui->guidePage;
     if (count && noticeBit && !(ui->settings->guideNotice & noticeBit) && ui->overlay == PD_OVERLAY_NONE) {
-        ui->guideNoticeConfirm = false;
+        ui->guideNoticeConfirm = ui_bar_height != 0;
         ui->overlay = PD_OVERLAY_GUIDE_NOTICE;
     }
 }
@@ -791,6 +809,7 @@ static void guide_begin(struct pd_ui* ui, int count, int noticeBit, bool verifie
 static void guide_draw(struct pd_ui* ui, struct pd_canvas* c, const char* const* labels) {
     if (ui->guideOpen >= entryCount) ui->guideOpen = -1;
     if (ui->guideRowFocus >= entryCount) ui->guideRowFocus = entryCount - 1;
+    if (sk_guide(ui, c, labels)) return;
     const int colW = draw_pages(ui, c, labels, ui->guidePageCount);
     guide_content(ui, c, colW);
 }
@@ -853,18 +872,19 @@ void ui_guide_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g
 }
 
 void ui_guide_notice(struct pd_ui* ui, struct pd_canvas* c) {
-    pd_dim(c, 0xE6);
-    ui_add_hit(ui, 0, 0, c->w, c->h, HIT_SCRIM);
-    int x = MARGIN, w = c->w - 2 * MARGIN, y = CONTENT_Y + 4;
-    int f = pd_header_box(c, x, y, w, 24);
-    pd_text(c, x + f + 6, pd_text_y(y, 24), pd_tr("BEFORE YOU READ"), PD_HEADER_TEXT, PD_HEADER_SHADOW);
-    y += 28;
     char text[400];
     // Translated as a whole (its key keeps the %s), the unverified line too: the raw English went to every language.
     snprintf(text, sizeof(text),
              pd_tr("This guide was written with the help of AI, from the game's own data. It can still get details wrong "
                    "or leave things out: double-check anything that matters before relying on it.%s"),
              !ui->guideVerified ? pd_tr(" This game's guide hasn't been checked in-game yet.") : "");
+    if (sk_guide_notice(ui, c, text)) return;
+    pd_dim(c, 0xE6);
+    ui_add_hit(ui, 0, 0, c->w, c->h, HIT_SCRIM);
+    int x = MARGIN, w = c->w - 2 * MARGIN, y = CONTENT_Y + 4;
+    int f = pd_header_box(c, x, y, w, 24);
+    pd_text(c, x + f + 6, pd_text_y(y, 24), pd_tr("BEFORE YOU READ"), PD_HEADER_TEXT, PD_HEADER_SHADOW);
+    y += 28;
     int h = 150;
     int lf = pd_list_box(c, x, y, w, h);
     int ty = y + lf + 2;
@@ -885,7 +905,7 @@ bool ui_guide_act(struct pd_ui* ui, int id) {
             ui->overlay = PD_OVERLAY_NONE;
             ui->action = PD_ACTION_SETTINGS_CHANGED;
         } else if (id == HIT_NOTICE_BACK) {
-            ui->overlay = PD_OVERLAY_NONE;
+            ui->overlay = ui->moreOpened && ui_bar_height ? PD_OVERLAY_MORE : PD_OVERLAY_NONE;
             ui->tab = PD_TAB_PARTY;
         }
         // Taps beside the window don't dismiss it: it wants an answer.
@@ -908,6 +928,8 @@ bool ui_guide_act(struct pd_ui* ui, int id) {
     }
     if (id >= HIT_GUIDE_ROW && id < HIT_GUIDE_ROW + MAX_ENTRIES) {
         int i = id - HIT_GUIDE_ROW;
+        if (i < entryCount && sk_boss_reveal(ui, i)) return true;
+        if (ui->guideWide && i < entryCount && !entries[i].toggle) ui->guideRowFocus = i;
         if (i < entryCount && entries[i].toggle) {
             ui->settings->wildUncaught = !ui->settings->wildUncaught;
             ui->guideOpen = -1; // the rows under it move

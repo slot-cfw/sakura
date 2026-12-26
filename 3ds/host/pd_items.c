@@ -335,7 +335,7 @@ enum pd_box_outcome pd_box_withdraw(struct mCore* core, const struct pd_config* 
     return PD_BOX_FAILED;
 }
 
-enum pd_box_outcome pd_box_deposit(struct mCore* core, const struct pd_config* cfg, int partySlot, uint32_t personality, int box, bool busy) {
+enum pd_box_outcome pd_box_deposit_at(struct mCore* core, const struct pd_config* cfg, int partySlot, uint32_t personality, int box, int at, bool busy) {
     enum pd_box_outcome gate_result = box_gate(core, cfg, busy);
     if (gate_result != PD_BOX_DONE) return gate_result;
     int count = party_count(core);
@@ -345,11 +345,12 @@ enum pd_box_outcome pd_box_deposit(struct mCore* core, const struct pd_config* c
     if (holds_mail(core, partySlot)) return PD_BOX_HOLDS_MAIL;
     uint32_t mon = 0, species = 1;
     int slot = -1;
-    for (int s = 0; s < SLOTS && slot < 0; s++) {
+    if (at >= SLOTS) return PD_BOX_FAILED;
+    for (int s = at < 0 ? 0 : at; s < (at < 0 ? SLOTS : at + 1) && slot < 0; s++) {
         if (!box_at(core, cfg, box, s, &mon)) return PD_BOX_FAILED;
         if (boxed(core, cfg, mon, MON_DATA_SPECIES, &species) && !species) slot = s;
     }
-    if (slot < 0) return PD_BOX_FULL;
+    if (slot < 0) return at < 0 ? PD_BOX_FULL : PD_BOX_CHANGED;
     static uint8_t party[PARTY_MAX * MON_SIZE], compacted[PARTY_MAX * MON_SIZE];
     uint8_t record[BOX_MON];
     copy_out(core, fns->party, party, count * MON_SIZE);
@@ -370,6 +371,10 @@ enum pd_box_outcome pd_box_deposit(struct mCore* core, const struct pd_config* c
     copy_in(core, mon, record, BOX_MON);
     core->busWrite8(core, fns->partyCount, (uint8_t) count);
     return PD_BOX_FAILED;
+}
+
+enum pd_box_outcome pd_box_deposit(struct mCore* core, const struct pd_config* cfg, int partySlot, uint32_t personality, int box, bool busy) {
+    return pd_box_deposit_at(core, cfg, partySlot, personality, box, -1, busy);
 }
 
 enum pd_box_outcome pd_box_swap(struct mCore* core, const struct pd_config* cfg, int box, int slot, uint32_t boxPersonality, int partySlot,

@@ -46,11 +46,13 @@ static bool bag_browsing(const struct pd_ui *u) {
 }
 static bool page_cursor(const struct pd_ui *u) {
   return u->overlay == PD_OVERLAY_NONE && !u->itemPicking &&
-         ((u->tab == PD_TAB_BAG && u->bagGrid) || (u->tab == PD_TAB_DEX && u->dexSplit) || u->monPage || u->boxGrid || u->boxPlacing);
+         ((u->tab == PD_TAB_BAG && u->bagGrid) || (u->tab == PD_TAB_DEX && u->dexSplit) || u->monPage || u->boxGrid || u->boxPlacing ||
+          (u->tab == PD_TAB_GUIDE && u->guideWide));
 }
 static bool page_control(struct pd_ui *u, int dx, int dy, bool accept, bool select) {
-  if (u->boxPlacing) return pd_ui_place_control(u, dx, accept, select);
+  if (u->boxPlacing) return pd_ui_place_control(u, dx, dy, accept, select);
   if (u->monPage) return pd_ui_mon_control(u, dx, dy, accept);
+  if (u->tab == PD_TAB_GUIDE) return pd_ui_guide_wide_control(u, dx, dy, accept, select);
   if (u->boxGrid) return pd_ui_boxes_control(u, dx, dy, accept, select);
   return u->tab == PD_TAB_BAG ? pd_ui_bag_grid_control(u, dx, dy, accept, select)
                               : pd_ui_dex_split_control(u, dx, dy, accept, select);
@@ -415,6 +417,7 @@ static void focus_draw(struct pd_ui *u, int focus) {
     return; // these Dex indicators are drawn by the shared view
   if (h->id >= HIT_SLOT && h->id < HIT_SLOT + PD_PARTY_SIZE)
     return; // a party slot shows its own selected look (pd_ui.focusId)
+  if (u->overlay == PD_OVERLAY_MORE && u->moreTiles) return;
   if (pd_modern) { // MODERN: the ring follows the rounded piece under it (a pill up to a row's height)
     pd_modern->frame(&canvas, h->x, h->y, h->w, h->h, h->h <= 32 ? h->h / 2.f : 6.f, 2, 0xff7331, 255);
     return;

@@ -54,6 +54,7 @@ struct pd_box_swap;
 bool pd_box_moves_ok(const struct pd_config* cfg, const struct pd_box_swap* swap, const uint8_t* rom, size_t romSize);
 enum pd_box_outcome pd_box_withdraw(struct mCore* core, const struct pd_config* cfg, int box, int slot, uint32_t personality, bool busy);
 enum pd_box_outcome pd_box_deposit(struct mCore* core, const struct pd_config* cfg, int partySlot, uint32_t personality, int box, bool busy);
+enum pd_box_outcome pd_box_deposit_at(struct mCore* core, const struct pd_config* cfg, int partySlot, uint32_t personality, int box, int at, bool busy);
 enum pd_box_outcome pd_box_swap(struct mCore* core, const struct pd_config* cfg, int box, int slot, uint32_t boxPersonality, int partySlot,
                                 uint32_t partyPersonality, bool busy);
 const char* pd_box_outcome_text(enum pd_box_outcome o);

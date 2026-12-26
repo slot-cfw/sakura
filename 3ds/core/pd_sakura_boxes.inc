@@ -1,5 +1,5 @@
 static struct {
-    bool withdraw, room;
+    bool withdraw, ready, swap;
 } skBox;
 
 static void sk_box_icon(struct pd_canvas* c, const struct pd_game* g, const struct pd_mon* m, int x, int y, int w, int h) {
@@ -75,7 +75,7 @@ static void sk_box_cells(struct pd_ui* ui, struct pd_canvas* c, const struct pd_
         const int col = i % PD_BOX_COLUMNS, row = i / PD_BOX_COLUMNS, id = HIT_BOX_SLOT + i;
         const int cx = x + f + col * iw / PD_BOX_COLUMNS, cw = x + f + (col + 1) * iw / PD_BOX_COLUMNS - cx;
         const int cy = y + f + row * ih / rows, ch = y + f + (row + 1) * ih / rows - cy;
-        const bool pressed = !incoming && ui->pressedId == id;
+        const bool pressed = ui->pressedId == id;
         if (i == at || pressed) {
             const int bw = ch + 10 < cw ? ch + 10 : cw, bx = cx + (cw - bw) / 2;
             pd_round_rect(c, bx, cy, bw, ch, 3, (pressed || focused) && pd_style ? pd_style->tabOpen.low : PD_ROW_SELECTED);
@@ -83,7 +83,7 @@ static void sk_box_cells(struct pd_ui* ui, struct pd_canvas* c, const struct pd_
         if (b->has[i]) sk_box_icon(c, g, &b->mons[i], cx, cy, cw, ch);
         else if (incoming && i == at) sk_box_icon(c, g, incoming, cx, cy, cw, ch);
         else pd_fill(c, cx + cw / 2 - 2, cy + ch / 2 - 2, 4, 4, i == at ? PD_MUTED : PD_DIVIDER);
-        if (!incoming) ui_add_hit(ui, cx, cy, cw, ch, id);
+        ui_add_hit(ui, cx, cy, cw, ch, id);
     }
 }
 
@@ -135,15 +135,17 @@ bool ui_box_place(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g
     const struct pd_boxes* b = ui->boxes;
     if (!sk_fits(c) || !ui->boxDepositing || !b || !b->ok || !b->boxCount) return false;
     const struct sk_size z = sk_size();
-    const int at = b->shown == ui->boxShown ? sk_box_free(b) : -1;
     ui->boxPlacing = true;
-    skBox.room = at >= 0;
+    skBox.ready = b->shown == ui->boxShown;
+    if (skBox.ready && ui->boxPlaceAt < 0) ui->boxPlaceAt = sk_box_free(b) >= 0 ? sk_box_free(b) : 0;
+    const int at = skBox.ready ? ui->boxPlaceAt : -1;
+    skBox.swap = at >= 0 && b->has[at];
     sk_enter_page(ui, 2);
-    sk_box_head(ui, c, b, 0);
-    sk_box_cells(ui, c, g, b, at, !ui->barFocus, m);
+    sk_box_head(ui, c, b, ui->barFocus ? 0 : ui->pageStrip);
+    sk_box_cells(ui, c, g, b, at, !ui->barFocus && !ui->pageStrip, m);
     pd_list_box(c, MARGIN, c->h - z.strip, c->w - 2 * MARGIN, z.strip);
     int right = c->w - MARGIN - 2;
-    if (at >= 0) right = sk_box_action(ui, c, right, pd_tr("DEPOSIT"), !ui->barFocus, HIT_SUMMARY_PC);
+    if (at >= 0) right = sk_box_action(ui, c, right, pd_tr(skBox.swap ? "SWAP" : "DEPOSIT"), false, HIT_SUMMARY_PC);
     right = sk_box_action(ui, c, right, pd_tr("CANCEL"), false, HIT_BOX_CANCEL);
     sk_box_who(c, m, right - 6);
     return true;
@@ -152,6 +154,7 @@ bool ui_box_place(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g
 static void sk_box_ask(struct pd_ui* ui) {
     const struct pd_boxes* b = ui->boxes;
     ui->boxDepositing = true;
+    ui->boxPlaceAt = -1;
     for (int i = 0; b->ok && i < b->boxCount; i++) {
         const int box = (ui->boxShown + i) % b->boxCount;
         if (b->count[box] >= PD_BOX_SLOTS) continue;
@@ -160,13 +163,23 @@ static void sk_box_ask(struct pd_ui* ui) {
     }
 }
 
-static bool sk_box_place_act(struct pd_ui* ui, int id) {
+bool ui_box_step(struct pd_ui* ui, int dir) {
     const int n = ui->boxes->boxCount;
+    ui->boxShown = (ui->boxShown + n + dir) % n;
+    ui->boxPlaceAt = -1;
+    return true;
+}
+
+static bool sk_box_place_act(struct pd_ui* ui, int id) {
+    if (id >= HIT_BOX_SLOT && id < HIT_BOX_SLOT + PD_BOX_SLOTS) {
+        ui->boxPlaceAt = id - HIT_BOX_SLOT;
+        ui->pageStrip = 0;
+        return true;
+    }
     switch (id) {
     case HIT_BOX_PREV:
     case HIT_BOX_NEXT:
-        ui->boxShown = (ui->boxShown + (id == HIT_BOX_NEXT ? 1 : n - 1)) % n;
-        return true;
+        return ui_box_step(ui, id == HIT_BOX_NEXT ? 1 : -1);
     case HIT_BOX_NAME:
         ui->overlay = PD_OVERLAY_PICK_BOX;
         return true;
@@ -174,17 +187,42 @@ static bool sk_box_place_act(struct pd_ui* ui, int id) {
         ui->boxDepositing = false;
         return true;
     case HIT_SUMMARY_PC:
-        if (!skBox.room || ui->summarySlot < 0) return true;
+        if (!skBox.ready || ui->boxPlaceAt < 0 || ui->summarySlot < 0) return true;
         ui->boxTarget = ui->boxShown;
+        ui->boxTargetSlot = ui->boxPlaceAt;
         ui->boxPartySlot = ui->summarySlot;
-        ui->action = PD_ACTION_BOX_DEPOSIT;
+        if (skBox.swap) ui->boxSlot = ui->boxPlaceAt;
+        ui->action = skBox.swap ? PD_ACTION_BOX_SWAP : PD_ACTION_BOX_DEPOSIT;
         return true;
     default: return false;
     }
 }
 
-bool pd_ui_place_control(struct pd_ui* ui, int dx, bool accept, bool select) {
-    if (accept || select || dx) ui_press(ui, accept ? HIT_SUMMARY_PC : select ? HIT_BOX_NAME : dx > 0 ? HIT_BOX_NEXT : HIT_BOX_PREV);
+bool pd_ui_place_control(struct pd_ui* ui, int dx, int dy, bool accept, bool select) {
+    static const int STRIP[] = { HIT_BOX_PREV, HIT_BOX_NAME, HIT_BOX_NEXT };
+    if (*ui->boxMessage) {
+        if (accept) ui_press(ui, HIT_BOX_MESSAGE);
+        return true;
+    }
+    if (select) {
+        ui_press(ui, HIT_BOX_NAME);
+        return true;
+    }
+    if (ui->pageStrip) {
+        const int to = ui->pageStrip + dx;
+        if (accept) ui_press(ui, STRIP[ui->pageStrip - 1]);
+        else if (dy > 0) ui->pageStrip = 0;
+        else if (to >= 1 && to <= 3) ui->pageStrip = to;
+        return true;
+    }
+    if (accept) {
+        ui_press(ui, HIT_SUMMARY_PC);
+        return true;
+    }
+    const int at = ui->boxPlaceAt < 0 ? 0 : ui->boxPlaceAt, col = at % PD_BOX_COLUMNS + dx, row = at / PD_BOX_COLUMNS + dy;
+    if (row < 0) ui->pageStrip = 2;
+    else if (row >= PD_BOX_SLOTS / PD_BOX_COLUMNS) return false;
+    else if (col >= 0 && col < PD_BOX_COLUMNS) ui->boxPlaceAt = row * PD_BOX_COLUMNS + col;
     return true;
 }
 
