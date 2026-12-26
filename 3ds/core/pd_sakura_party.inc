@@ -165,6 +165,18 @@ bool ui_party_cards(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game*
     return true;
 }
 
+void ui_item_cards(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s, int y) {
+    const int gap = sk_size().gap, rows = s->partyCount > 4 ? 3 : 2, w = (c->w - 2 * MARGIN - gap) / 2, h = (c->h - y - gap * (rows - 1)) / rows;
+    for (int i = 0; i < s->partyCount; i++) {
+        const int cx = MARGIN + i % 2 * (w + gap), cy = y + i / 2 * (h + gap);
+        const bool ok = ui->itemSlots[i].ok;
+        sk_card(ui, c, g, &s->party[i], cx, cy, w, h, ok && (i == ui->itemCursor || ui->pressedId == HIT_ITEM_SLOT + i));
+        if (!ok) sk_darken(c, cx, cy, w, h, ui->settings && ui->settings->darkMode ? 130 : 80);
+        if (i == ui->itemCursor && !ok) sk_ring(c, cx, cy, w, h);
+        if (ok) ui_add_hit(ui, cx, cy, w, h, HIT_ITEM_SLOT + i);
+    }
+}
+
 bool ui_party_drag(struct pd_ui* ui, int x, int y, int id) {
     const int over = id >= HIT_SLOT && id < HIT_SLOT + PD_PARTY_SIZE ? id - HIT_SLOT : -1;
     const int dx = x - ui->touchX0, dy = y - ui->touchY0;

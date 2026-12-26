@@ -46,6 +46,7 @@ enum pd_item_outcome pd_items_give(struct mCore* core, const struct pd_config* c
                                    bool busy, int* swapped);
 enum pd_item_outcome pd_items_take(struct mCore* core, const struct pd_config* cfg, int slot, uint32_t personality, bool busy,
                                    int* held);
+bool pd_items_effect(struct mCore* core, int item, int slot, int move);
 // The PC's moves: BoxSwap.kt. Box numbers are 0-based; [boxCount] slots of 80 bytes per box as the game keeps them.
 enum pd_box_outcome {
     PD_BOX_DONE, PD_BOX_NOT_NOW, PD_BOX_CHANGED, PD_BOX_HOLDS_MAIL, PD_BOX_LAST_MON, PD_BOX_PARTY_FULL, PD_BOX_FULL, PD_BOX_FAILED,

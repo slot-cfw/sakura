@@ -489,7 +489,8 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
     ui_bar_height = !ui_sakura(host) ? 0 : c->h >= 300 ? 40 : c->h >= 240 ? 28 : 0;
     ui->hitCount = 0;
     ui->startId = -1;
-    ui->monPage = ui->boxGrid = ui->boxPlacing = ui->mapSide = ui->partyCards = ui->guideWide = ui->moreTiles = ui->battleWide = false;
+    ui->monPage = ui->boxGrid = ui->boxPlacing = ui->mapSide = ui->partyCards = ui->guideWide = ui->moreTiles = ui->battleWide = ui->itemPage = false;
+    if (ui->tab != PD_TAB_BAG) ui->itemPicking = false, ui->bagAct = 0;
     if (ui->tab != PD_TAB_PARTY || ui->overlay != PD_OVERLAY_NONE || ui->summarySlot >= 0 || ui->partyHeld > s->partyCount) ui->partyHeld = 0;
     if (ui->tab != PD_TAB_PARTY || ui->summarySlot < 0) ui->boxDepositing = false;
     if (ui->overlay != PD_OVERLAY_PICK_BOX) ui->boxListOpen = false;
@@ -1458,8 +1459,12 @@ void pd_ui_focus_press(struct pd_ui* ui) {
 
 bool pd_ui_back(struct pd_ui* ui) {
     if (ui->itemPicking) {
-        if (ui->itemMoveSlot >= 0) ui->itemMoveSlot = -1;
+        if (ui->itemMoveSlot >= 0) ui->itemCursor = ui->itemMoveSlot, ui->itemMoveSlot = -1;
         else ui->itemPicking = false;
+        return true;
+    }
+    if (ui->tab == PD_TAB_BAG && ui->overlay == PD_OVERLAY_NONE && ui->bagGrid && ui->bagAct && !ui->barFocus) {
+        ui->bagAct = 0;
         return true;
     }
     // The GUIDE's notice: BACK is its GO BACK.

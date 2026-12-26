@@ -1,5 +1,5 @@
 static bool sk_bag_shown(const struct pd_ui* ui, const struct pd_canvas* c, const struct pd_host_info* host) {
-    return sk_fits(c) && !ui->bagSource && !(host && (host->itemCanUse || host->itemCanGive));
+    return sk_fits(c) && !ui->bagSource && (!host || host->bagActs || (!host->itemCanUse && !host->itemCanGive));
 }
 
 static const char* sk_pocket(int pocket, bool brief) {
@@ -8,7 +8,20 @@ static const char* sk_pocket(int pocket, bool brief) {
          : pocket == PD_POCKET_KEY ? pd_tr("KEY") : pd_pocket_name(pocket);
 }
 
-static void sk_bag(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct bag_view* v) {
+static int sk_bag_buttons(struct pd_ui* ui, struct pd_canvas* c, int right, int y, int h) {
+    static const char* const LABEL[2] = { "USE", "GIVE" };
+    const int gap = sk_size().gap, w = sk_size().corner;
+    int x = right;
+    for (int i = 1; i >= 0; i--) {
+        if (!(ui->bagActs >> i & 1)) continue;
+        x -= w;
+        sk_chip(ui, c, x, y, w, h, pd_tr(LABEL[i]), ui->bagAct == i + 1, false, HIT_BAG_USE + i);
+        x -= gap;
+    }
+    return right - x;
+}
+
+static void sk_bag(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_host_info* host, const struct bag_view* v) {
     static const char* const SORTS[3] = { "SORT", "A-Z", "99-1" };
     const struct sk_size z = sk_size();
     const int x = MARGIN, w = c->w - 2 * MARGIN, descH = z.strip + 12;
@@ -21,6 +34,7 @@ static void sk_bag(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* 
         ui->pageFollow = true;
     }
     ui->bagRowCount = v->count;
+    ui->bagActs = 0;
     if (ui->bagCursor >= v->count) ui->bagCursor = v->count - 1;
     if (ui->bagCursor < 0) ui->bagCursor = 0;
 
@@ -42,6 +56,7 @@ static void sk_bag(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* 
     const int f = pd_list_box(c, x, y, w, h), ix = x + f, iy = y + f, ih = h - 2 * f;
     ui_add_scroll_hit(ui, ix, iy, w - 2 * f, ih, HIT_BAG_LIST);
     const int df = pd_list_box(c, x, descY, w, descH);
+    if (!v->count) ui->bagAct = 0;
     if (!v->count) {
         ui->bagScroll = 0;
         sk_text(c, ix + 12, iy, z.row, w - 2 * f - 24, pd_tr("The bag is empty."), PD_MUTED, PD_MUTED_SHADOW, z.num);
@@ -57,7 +72,7 @@ static void sk_bag(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* 
         const int id = HIT_BAG_ROW + i;
         const bool pressed = ui->pressedId == id;
         const struct sk_ink ink = sk_row_face(c, cx, cy, cw, z.row, i == ui->bagCursor || pressed,
-                                              pressed || (!ui->barFocus && !ui->pageStrip));
+                                              pressed || (!ui->barFocus && !ui->pageStrip && !ui->bagAct));
         pd_draw_item_icon(c, g, row->item.id, cx + 6, cy + (z.row - PD_ITEM_ICON) / 2, false);
         char fallback[16], qty[12] = "";
         const char* name = row->name;
@@ -75,16 +90,35 @@ static void sk_bag(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* 
     pd_unclip(c);
     ui_list_rail(ui, c, x + w - f, iy, ih, ui->bagScroll, total);
 
+    if (ui->bagItemShown != v->rows[ui->bagCursor].item.id) ui->bagAct = 0;
     ui->bagItemShown = v->rows[ui->bagCursor].item.id;
     const char* text = pd_item_description(g, ui->bagItemShown);
     if (!*text) text = v->rows[ui->bagCursor].name;
-    const int tx = x + df + 8, tw = w - 2 * (df + 8), lh = 16;
-    const int lines = sk_wrap_lines(c, tw, 2, text);
-    pd_text_wrap(c, tx, descY + (descH - lines * lh) / 2, tw, lh, 2, text, PD_LABEL, PD_LABEL_SHADOW);
+    if (host && host->bagActs) {
+        if (host->itemCanUse && host->itemCanUse(ui->bagItemShown)) ui->bagActs |= 1;
+        if (host->itemCanGive && host->itemCanGive(ui->bagItemShown)) ui->bagActs |= 2;
+    }
+    if (ui->barFocus || ui->pageStrip || !ui->bagActs) ui->bagAct = 0;
+    if (ui->bagAct && !(ui->bagActs >> (ui->bagAct - 1) & 1)) ui->bagAct = ui->bagActs & 1 ? 1 : 2;
+    const int taken = ui->bagActs ? sk_bag_buttons(ui, c, x + w - df - 2, descY + df + 2, descH - 2 * df - 4) : 0;
+    const int tx = x + df + 8, tw = w - 2 * (df + 8) - taken, most = descH >= 60 ? 3 : 2, lh = 16;
+    const int lines = sk_wrap_lines(c, tw, most, text);
+    pd_text_wrap(c, tx, descY + (descH - lines * lh) / 2, tw, lh, most, text, PD_LABEL, PD_LABEL_SHADOW);
 }
 
 bool pd_ui_bag_grid_control(struct pd_ui* ui, int dx, int dy, bool accept, bool sort) {
     const int last = ui->bagRowCount - 1;
+    if (ui->bagAct && !sort) {
+        if (accept) ui_press(ui, HIT_BAG_USE + ui->bagAct - 1);
+        else if (dx && ui->bagActs == 3) ui->bagAct = dx > 0 ? 2 : 1;
+        if (!accept && dy) ui->bagAct = 0;
+        return accept || dy <= 0;
+    }
+    ui->bagAct = 0;
+    if (accept && !sort && !ui->pageStrip) {
+        ui->bagAct = ui->bagActs & 1 ? 1 : ui->bagActs ? 2 : 0;
+        return true;
+    }
     if (sort) {
         pd_ui_bag_cycle_sort(ui);
         return true;
@@ -116,6 +150,81 @@ bool pd_ui_bag_grid_control(struct pd_ui* ui, int dx, int dy, bool accept, bool 
         if (last < 0 || ui->bagCursor / 2 == last / 2) return false;
         ui->bagCursor = ui->bagCursor + 2 < last ? ui->bagCursor + 2 : last;
     }
+    return true;
+}
+
+static int sk_item_row(const struct pd_ui* ui, int at, int dy) {
+    const struct pd_item_slot* slot = &ui->itemSlots[ui->itemMoveSlot];
+    for (int i = at + dy; i >= 0 && i < PD_NUM_MOVES; i += dy)
+        if (slot->moves[i]) return i;
+    return at;
+}
+
+static void sk_item_moves(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_mon* m, int y) {
+    const struct sk_size z = sk_size();
+    const int x = MARGIN, w = c->w - 2 * MARGIN, h = (c->h - y - 3 * z.gap) / PD_NUM_MOVES;
+    char text[40];
+    if (ui->itemCursor < 0 || ui->itemCursor >= PD_NUM_MOVES || !ui->itemSlots[ui->itemMoveSlot].moves[ui->itemCursor]) ui->itemCursor = sk_item_row(ui, -1, 1);
+    for (int i = 0; i < PD_NUM_MOVES; i++) {
+        const int top = y + i * (h + z.gap), move = m->moves[i], id = HIT_ITEM_MOVE + i;
+        const bool ok = move && ui->itemSlots[ui->itemMoveSlot].moves[i], on = ok && (ui->itemCursor == i || ui->pressedId == id);
+        if (!move) continue;
+        pd_chip_face(c, x, top, w, h, on);
+        const uint32_t ink = ok ? pd_chip_text(on) : PD_MUTED, shadow = ok ? pd_chip_shadow(on) : PD_MUTED_SHADOW;
+        const int badge = ui_type_badge_for(c, x + 12, top + h / 2 - 6, g, pd_move_type(g, move)), most = pd_move_max_pp(g, move);
+        if (most > 0) snprintf(text, sizeof text, "PP %d / %d", m->pp[i], most);
+        else snprintf(text, sizeof text, "PP %d", m->pp[i]);
+        const int pw = pd_text_sized_width(text, z.num, 8);
+        sk_text_right(c, x + w - 12, top, h, pw, text, ink, shadow, z.num);
+        sk_text(c, x + badge + 20, top, h, w - badge - pw - 40, pd_move_name(g, move, text, sizeof text), ink, shadow, z.title);
+        if (ok) ui_add_hit(ui, x, top, w, h, id);
+    }
+}
+
+static void sk_item_pick(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s) {
+    const struct sk_size z = sk_size();
+    const int x = MARGIN, w = c->w - 2 * MARGIN, back = z.corner + 12, y = CONTENT_Y + z.strip + z.gap;
+    const bool moves = ui->itemMoveSlot >= 0 && ui->itemMoveSlot < s->partyCount;
+    char text[96];
+    ui->itemPage = true;
+    bool any = moves;
+    for (int i = 0; i < s->partyCount; i++) any |= ui->itemSlots[i].ok;
+    if (!any) ui->itemCursor = PD_PARTY_SIZE;
+    snprintf(text, sizeof text, pd_tr(!any ? "%s won't help anyone" : moves ? "Use %s on which move?" : ui->itemGive ? "Give %s to:" : "Use %s on:"), pd_item_name(g, ui->itemId));
+    pd_draw_item_icon(c, g, ui->itemId, x + 2, CONTENT_Y + (z.strip - PD_ITEM_ICON) / 2, false);
+    sk_text(c, x + 32, CONTENT_Y, z.strip, w - back - 40, text, PD_LABEL, PD_LABEL_SHADOW, z.title);
+    if (!moves && ui->itemCursor < 0) {
+        for (int i = 0; i < s->partyCount; i++) {
+            const struct pd_mon *m = &s->party[i], *best = ui->itemCursor < 0 ? NULL : &s->party[ui->itemCursor];
+            if (ui->itemSlots[i].ok && (!best || (!ui->itemGive && m->hp * best->maxHp < best->hp * m->maxHp))) ui->itemCursor = i;
+        }
+    }
+    if (ui->itemCursor > PD_PARTY_SIZE) ui->itemCursor = PD_PARTY_SIZE;
+    sk_chip(ui, c, x + w - back, CONTENT_Y, back, z.strip, pd_tr("BACK"), ui->itemCursor == PD_PARTY_SIZE, false, HIT_ITEM_CANCEL);
+    if (moves) sk_item_moves(ui, c, g, &s->party[ui->itemMoveSlot], y);
+    else ui_item_cards(ui, c, g, s, y);
+}
+
+bool pd_ui_item_control(struct pd_ui* ui, int dx, int dy, bool accept) {
+    if (ui->itemMoveSlot >= 0) {
+        if (accept && ui->itemCursor >= 0) ui_press(ui, HIT_ITEM_MOVE + ui->itemCursor);
+        else if (dy) ui->itemCursor = sk_item_row(ui, ui->itemCursor, dy > 0 ? 1 : -1);
+        return true;
+    }
+    const int count = ui->drawn ? ui->drawn->partyCount : 0, at = ui->itemCursor;
+    if (at >= PD_PARTY_SIZE) {
+        if (accept) ui_press(ui, HIT_ITEM_CANCEL);
+        else if (dy > 0) ui->itemCursor = count > 1 ? 1 : 0;
+        return true;
+    }
+    if (accept) {
+        ui_press(ui, HIT_ITEM_SLOT + at);
+        return true;
+    }
+    if (dx > 0 && at % 2 == 0 && at + 1 < count) ui->itemCursor++;
+    if (dx < 0 && at % 2) ui->itemCursor--;
+    if (dy > 0 && at / 2 < (count - 1) / 2) ui->itemCursor = at + 2 < count ? at + 2 : count - 1;
+    if (dy < 0) ui->itemCursor = at < 2 ? PD_PARTY_SIZE : at - 2;
     return true;
 }
 

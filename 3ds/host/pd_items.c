@@ -158,6 +158,11 @@ void pd_items_targets(struct mCore* core, const struct pd_config* cfg, int item,
     }
 }
 
+bool pd_items_effect(struct mCore* core, int item, int slot, int move) {
+    uint32_t r = 1;
+    return fns && call(core, fns->itemEffect, mon_at(slot), (uint32_t) item, (uint32_t) slot, (uint32_t) move, &r) && !r;
+}
+
 static bool still_there(struct mCore* core, int slot, uint32_t personality) {
     uint32_t p = 0, egg = 1;
     return slot >= 0 && slot < core->busRead8(core, fns->partyCount) && get_mon(core, slot, MON_DATA_PERSONALITY, &p) &&

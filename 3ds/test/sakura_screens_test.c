@@ -69,6 +69,12 @@ static bool bag(int dx, int dy, bool a, bool select) {
     return kept;
 }
 
+static bool pick(int dx, int dy, bool a) {
+    const bool kept = pd_ui_item_control(&ui, dx, dy, a);
+    draw();
+    return kept;
+}
+
 static bool dex(int dx, int dy, bool a, bool select) {
     const bool kept = pd_ui_dex_split_control(&ui, dx, dy, a, select);
     draw();
@@ -1066,6 +1072,13 @@ static void test_battle(int w, int h, bool dark) {
     ui.battleTab = 2;
     draw();
     shot("battle-next");
+    tap(HIT_BATTLE_TAB);
+    ui.battleBag = true;
+    draw();
+    assert(!hit(HIT_BATTLE_BAG) && !hit(HIT_BATTLE_RUN));
+    shot("battle-trainer-nobag");
+    ui.battleBag = false;
+    draw();
 
     pd_spoil.choice = PD_SPOIL_SHOW;
     settings.hideHints = true;
@@ -1149,6 +1162,32 @@ static void test_doubles(int w, int h, bool dark) {
     assert(pressed.move == 0 && ui.battleStay && ui.battleFinal);
     tap(HIT_BATTLE_BAG);
     assert(pressed.action == PD_ACT_BAG && !ui.battleStay);
+    ui.battleBag = true;
+    draw();
+    assert(!hit(HIT_BATTLE_BAG) && hit(HIT_BATTLE_CANCEL));
+    shot("double-right-nobag");
+    ui.battleSpent = true;
+    draw();
+    assert(!hit(HIT_BATTLE_BAG) && !hit(HIT_BATTLE_CANCEL));
+    shot("double-spent");
+    snap.battleState = PD_BATTLE_BAG_OPEN;
+    draw();
+    assert(hit(HIT_BATTLE_CANCEL));
+    ui.battleItem = true;
+    draw();
+    assert(!hit(HIT_BATTLE_CANCEL));
+    ui.battleItem = false;
+    snap.battleState = PD_BATTLE_ACTION;
+    ui.tab = PD_TAB_BAG;
+    draw();
+    pd_ui_battle_item(&ui, &snap);
+    assert(ui.tab == PD_TAB_BATTLE && ui.battleFinal && !ui.battleStay);
+    snap.asksRight = false;
+    pd_ui_battle_item(&ui, &snap);
+    assert(!ui.battleFinal && ui.battleStay);
+    snap.asksRight = true;
+    ui.battleStay = ui.battleSpent = ui.battleBag = false;
+    draw();
     snap.battleState = PD_BATTLE_BUSY;
     snap.asksRight = false;
     draw();
@@ -1287,6 +1326,90 @@ static void test_languages(int w, int h) {
     }
 }
 
+static bool on_mon(int id) { return id >= 13 && id <= 38; }
+static bool holds(int id) { return id != item("MACH BIKE") && !strstr(pd_item_name(&game, id), "MAIL"); }
+
+static void test_items(int w, int h, bool dark) {
+    start(w, h, PD_TAB_BAG, dark);
+    assert(!ui.bagActs && bag(0, 0, true, false) && !ui.bagAct);
+    host.itemCanUse = on_mon;
+    host.itemCanGive = holds;
+    draw();
+    assert(!ui.bagGrid);
+    host.bagActs = true;
+    draw();
+    assert(ui.bagGrid && ui.bagActs == 3 && hit(HIT_BAG_USE) && hit(HIT_BAG_GIVE));
+    assert(bag(0, 0, true, false) && ui.bagAct == 1);
+    shot("item-use");
+    assert(bag(1, 0, false, false) && ui.bagAct == 2 && bag(1, 0, false, false) && ui.bagAct == 2 && bag(-1, 0, false, false) && ui.bagAct == 1);
+    assert(pd_ui_back(&ui) && !ui.bagAct && bag(0, 0, true, false) && bag(0, -1, false, false) && !ui.bagAct && !ui.pageStrip);
+    assert(bag(0, 0, true, false) && !bag(0, 1, false, false) && !ui.bagAct);
+    assert(bag(0, 0, true, false) && ui.bagAct == 1);
+    snap.bag[PD_POCKET_ITEMS].items[0].id = item("SUPER POTION");
+    draw();
+    assert(!ui.bagAct && ui.bagItemShown == item("SUPER POTION"));
+    snap.bag[PD_POCKET_ITEMS].items[0].id = item("POTION");
+    draw();
+    pd_ui_take_action(&ui);
+    assert(bag(0, 0, true, false) && bag(0, 0, true, false) && pd_ui_take_action(&ui) == PD_ACTION_ITEM_PICK && ui.itemId == item("POTION") && !ui.itemGive);
+    memset(ui.itemSlots, 0, sizeof ui.itemSlots);
+    ui.itemSlots[1].ok = ui.itemSlots[4].ok = true;
+    ui.itemPicking = true;
+    ui.itemCursor = ui.itemMoveSlot = -1;
+    draw();
+    assert(ui.itemPage && ui.itemCursor == 1 && hit(HIT_ITEM_SLOT + 1) && !hit(HIT_ITEM_SLOT) && hit(HIT_ITEM_CANCEL));
+    shot("item-pick");
+    assert(pick(0, 1, false) && ui.itemCursor == 3 && pick(0, 0, true) && ui.itemPicking && pick(0, 1, false) && ui.itemCursor == 5);
+    shot("item-pick-no");
+    assert(pick(-1, 0, false) && ui.itemCursor == 4 && pick(0, 0, true) && !ui.itemPicking);
+    assert(pd_ui_take_action(&ui) == PD_ACTION_ITEM_APPLY && ui.itemSlot == 4);
+    ui.itemPicking = ui.itemSlots[3].ok = true;
+    ui.itemCursor = -1;
+    draw();
+    assert(ui.itemCursor == 3);
+    ui.itemCursor = -1;
+    ui.itemGive = true;
+    draw();
+    assert(ui.itemCursor == 1);
+    ui.itemGive = ui.itemSlots[3].ok = false;
+    ui.itemPicking = true;
+    ui.itemCursor = 1;
+    draw();
+    assert(pick(0, -1, false) && ui.itemCursor == PD_PARTY_SIZE);
+    shot("item-pick-back");
+    assert(pick(0, 0, true) && !ui.itemPicking);
+    memset(ui.itemSlots, 0, sizeof ui.itemSlots);
+    ui.itemPicking = true;
+    ui.itemCursor = -1;
+    draw();
+    assert(ui.itemCursor == PD_PARTY_SIZE && !hit(HIT_ITEM_SLOT) && hit(HIT_ITEM_CANCEL));
+    shot("item-none");
+    assert(pick(0, 0, true) && !ui.itemPicking);
+    ui.itemSlots[1].ok = ui.itemSlots[4].ok = true;
+    ui.itemId = item("ETHER");
+    ui.itemPicking = true;
+    ui.itemCursor = -1;
+    ui.itemSlots[1].moves[1] = ui.itemSlots[1].moves[3] = true;
+    draw();
+    assert(pick(0, 0, true) && ui.itemMoveSlot == 1 && ui.itemCursor == 1 && !hit(HIT_ITEM_MOVE) && hit(HIT_ITEM_MOVE + 3));
+    shot("item-move");
+    assert(pick(0, 1, false) && ui.itemCursor == 3 && pick(0, 1, false) && ui.itemCursor == 3);
+    assert(pd_ui_back(&ui) && ui.itemPicking && ui.itemMoveSlot < 0 && ui.itemCursor == 1);
+    draw();
+    assert(pick(0, 0, true) && pick(0, 1, false) && pick(0, 0, true) && !ui.itemPicking);
+    assert(pd_ui_take_action(&ui) == PD_ACTION_ITEM_APPLY && ui.itemSlot == 1 && ui.itemMove == 3);
+    ui.itemPicking = true;
+    ui.tab = PD_TAB_DEX;
+    draw();
+    assert(!ui.itemPicking);
+    ui.tab = PD_TAB_BAG;
+    ui.bagPocket = 5;
+    draw();
+    ui.bagCursor = 0;
+    draw();
+    assert(!hit(HIT_BAG_USE));
+}
+
 static void test_upstream_kept(void) {
     start(480, 320, PD_TAB_BAG, false);
     host.fullSettings = true;
@@ -1333,6 +1456,7 @@ int main(int argc, char** argv) {
                 test_more(w, h, dark);
                 test_battle(w, h, dark);
                 test_doubles(w, h, dark);
+                test_items(w, h, dark);
             }
         }
         test_languages(w, h);

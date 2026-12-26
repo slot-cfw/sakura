@@ -336,8 +336,7 @@ bool ui_bag_act(struct pd_ui* ui, int id, const struct pd_snapshot* s) {
         return true;
     }
     if (id == HIT_ITEM_CANCEL) {
-        if (ui->itemMoveSlot >= 0) ui->itemMoveSlot = -1;
-        else ui->itemPicking = false;
+        pd_ui_back(ui);
         return true;
     }
     if (id >= HIT_ITEM_SLOT && id < HIT_ITEM_SLOT + PD_PARTY_SIZE) {
@@ -347,6 +346,7 @@ bool ui_bag_act(struct pd_ui* ui, int id, const struct pd_snapshot* s) {
         for (int i = 0; i < 4; i++) anyMove |= ui->itemSlots[slot].moves[i];
         if (anyMove) {
             ui->itemMoveSlot = slot;
+            ui->itemCursor = -1;
             return true;
         }
         ui->itemSlot = slot;
@@ -371,7 +371,8 @@ void ui_bag_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, 
                 const struct pd_host_info* host) {
     ui->bagGrid = false;
     if (ui->itemPicking) {
-        item_picker(ui, c, g, s);
+        if (sk_bag_shown(ui, c, host) && host && host->bagActs) sk_item_pick(ui, c, g, s);
+        else item_picker(ui, c, g, s);
         return;
     }
     if (!s->bagOk) {
@@ -395,7 +396,7 @@ void ui_bag_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, 
     else if (ui->bagSort == 2) qsort(v.rows, (size_t) v.count, sizeof(v.rows[0]), by_count);
     if (ui->bagSelected >= v.count) ui->bagSelected = -1;
     if (ui->bagGrid) {
-        sk_bag(ui, c, g, &v);
+        sk_bag(ui, c, g, host, &v);
         return;
     }
     int tabW = c->w * 27 / 100, panelX = MARGIN + tabW - (ui->shoulderTabs ? 0 : 3);

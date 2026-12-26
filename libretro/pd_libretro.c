@@ -13,6 +13,7 @@
 #endif
 
 #include "field_items.h"
+#include "tm_teach.h"
 #include "flash.h"
 #include "flight.h"
 #include "fly.h"
@@ -3360,11 +3361,14 @@ static void wings_sync(void) {
             !(companion && !dualOn && !companion_window()) && !(quickOpen && !PD_BE_IS_GBA());
 }
 
+static bool bag_busy(void);
+static void bag_drop(void);
+static void bag_setup(const uint8_t *rom, size_t len);
 static bool battle_orders(void) {
   static int quiet, settled;
   if (!companion || dualOn || !battleInputOn || !ui_sakura(&host) || ui.tab != PD_TAB_BATTLE)
     ui.battleStay = false;
-  if (!ui.battleStay || pd_binput_busy(&gameInput)) {
+  if (!ui.battleStay || pd_binput_busy(&gameInput) || bag_busy()) {
     quiet = settled = 0;
     return ui.battleStay;
   }
@@ -3385,7 +3389,7 @@ static bool battle_orders(void) {
 
 static bool battle_waits(void) {
   return companion && !dualOn && battleInputOn && ui_sakura(&host) && snap.valid && snap.inBattle &&
-         pd_binput_state(&gameInput) >= PD_BATTLE_ACTION;
+         (pd_binput_state(&gameInput) >= PD_BATTLE_ACTION || bag_busy());
 }
 
 static int want_canvas(void) {
@@ -4610,6 +4614,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   host.hasFlightArea = freeFlight;
   host.flightSupported = freeFlight; // FLY STYLE / FLIGHT AREA / FLY ON (SCENIC needs scenic_ok, else classic)
   host.itemCanUse = polishedActions ? polished_potion : NULL;
+  bag_setup(rom, len);
   host.expandGame = wideSupported;
   // STATES: ten slots in the host's states folder, slot 0 the same file its SAVE / LOAD hotkeys write.
   host.hasStates = pdHost;
@@ -4654,6 +4659,7 @@ static void layer_jump(void) {
   nuz_jump();
   memset(host.evolveTo, 0, sizeof(host.evolveTo));
   job = JOB_NONE;
+  bag_drop();
   boxAsk = 0; // a PC move picked before the jump is not the loaded game's
   flyAsk = flyStage = 0;
   gbTake = 0;
@@ -5761,24 +5767,26 @@ static void ball_setup(void) {
     fclose(f);
   }
 }
+static bool ball_room(void) {
+  if (snap.partyCount < PD_PARTY_SIZE) return true;
+  if (ballBoxRoom < 0) {
+    static struct pd_boxes pc;
+    ballBoxRoom = 0;
+    if (boxesOk) {
+      pd_boxes_read(&pc, &game, pd_lr_read_memory, core, 0);
+      for (int b = 0; pc.ok && b < pc.boxCount && !ballBoxRoom; b++)
+        if (pc.count[b] < PD_BOX_SLOTS) ballBoxRoom = 1;
+    }
+  }
+  return ballBoxRoom > 0;
+}
 /* The ball the button throws now (0 = no button): a wild battle with one foe and room in the party, a ball in the bag. */
 static int ball_pick(int *count) {
   *count = 0;
   if (!ballOk || !settings.lastBall || !snap.valid || !snap.inBattle || snap.isTrainer || snap.isDouble ||
       !snap.bagOk)
     return 0;
-  if (snap.partyCount >= PD_PARTY_SIZE) { // the catch goes to the PC: only with a box that has room (the app's canThrow)
-    if (ballBoxRoom < 0) {
-      static struct pd_boxes pc;
-      ballBoxRoom = 0;
-      if (boxesOk) {
-        pd_boxes_read(&pc, &game, pd_lr_read_memory, core, 0);
-        for (int b = 0; pc.ok && b < pc.boxCount && !ballBoxRoom; b++)
-          if (pc.count[b] < PD_BOX_SLOTS) ballBoxRoom = 1;
-      }
-    }
-    if (!ballBoxRoom) return 0;
-  }
+  if (!ball_room()) return 0; // the catch goes to the PC: only with a box that has room (the app's canThrow)
   const struct pd_pocket_items *balls = &snap.bag[PD_POCKET_BALLS];
   int first = -1;
   for (int i = 0; i < balls->count && i < PD_POCKET_SLOTS; i++) {
@@ -5856,6 +5864,8 @@ static void ball_throw(void) {
   ballThrowItem = item;
   ballThrowFrames = 0;
 }
+
+#include "pd_sakura_items.inc"
 
 /* ---- BOSS RETRY (the app's GameBattleRetry): a trainer battle's start kept as a state in memory; a battle that ends with
  * every Pokémon of the party fainted opens the companion on TRY THAT BATTLE AGAIN?, and RETRY loads that start back (a
@@ -7183,7 +7193,8 @@ RETRO_API void retro_run(void) {
           focus_new_screen();
         } else
           notice(why ? why : "No party member can use a Potion");
-      }
+      } else
+        bagAsk = 1;
       break;
     case PD_ACTION_ITEM_APPLY:
       if (polishedActions && !pd_field_input_reason(game.sha1, pd_lr_read_memory, core) &&
@@ -7191,6 +7202,8 @@ RETRO_API void retro_run(void) {
         companion = false;
       else if (polishedActions)
         notice("Potion unavailable");
+      else
+        bagAsk = 2;
       break;
     case PD_ACTION_TOGGLE_FF:
       // SETTINGS' FF row and the tab bar's FF chip: the quick menu's toggle (Discord, 1.7.1-beta.2 on Switch: the row
@@ -7497,6 +7510,7 @@ RETRO_API void retro_run(void) {
   undo_tick();
   boss_tick();
   ball_tick();
+  if (bagBattleOk) bag_battle_tick();
   shiny_tick();
   catch_tick();
   pick_tick();
@@ -7647,6 +7661,7 @@ RETRO_API void retro_run(void) {
       notice(why);
     snapshot();
   }
+  bag_tick();
   if (boxAsk && !companion && !webOn) {
     boxAsk = 0;
   }

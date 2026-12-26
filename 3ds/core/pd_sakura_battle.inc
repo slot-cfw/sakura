@@ -262,11 +262,11 @@ static void sk_pair_fight(struct pd_ui* ui, struct pd_canvas* c, const struct ba
     for (int k = 0; k < 2; k++) sk_own_card(c, d, s, x + k * (cw + z.gap), y, k ? w - cw - z.gap : cw, ownH, 2 * k, asked == 2 * k);
     y += ownH + z.gap;
     skFight.actionCount = 0;
-    if (input && (aiming || s->battleState == PD_BATTLE_MOVE || s->battleState == PD_BATTLE_BAG_OPEN || s->battleState == PD_BATTLE_PARTY_OPEN)) {
+    if (input && (aiming || s->battleState == PD_BATTLE_MOVE || (s->battleState == PD_BATTLE_BAG_OPEN && !ui->battleItem) || s->battleState == PD_BATTLE_PARTY_OPEN)) {
         skFight.actions[skFight.actionCount++] = HIT_BATTLE_CANCEL;
     } else if (input) {
-        skFight.actions[skFight.actionCount++] = HIT_BATTLE_BAG;
-        if (asked == 2 && !s->isMulti && sk_alive(s, 0)) skFight.actions[skFight.actionCount++] = HIT_BATTLE_CANCEL;
+        if (!ui->battleBag || ui->hiddenMenuCursor >= 0) skFight.actions[skFight.actionCount++] = HIT_BATTLE_BAG;
+        if (asked == 2 && !s->isMulti && !ui->battleSpent && sk_alive(s, 0)) skFight.actions[skFight.actionCount++] = HIT_BATTLE_CANCEL;
         if (!s->isTrainer) skFight.actions[skFight.actionCount++] = HIT_BATTLE_RUN;
     }
     if (ui->battleCursor >= PD_NUM_MOVES + skFight.actionCount) ui->battleCursor = PD_NUM_MOVES + skFight.actionCount - 1;
@@ -312,10 +312,10 @@ static void sk_fight(struct pd_ui* ui, struct pd_canvas* c, const struct battle_
     }
 
     skFight.actionCount = 0;
-    if (input && (s->battleState == PD_BATTLE_MOVE || s->battleState == PD_BATTLE_BAG_OPEN || s->battleState == PD_BATTLE_PARTY_OPEN)) {
+    if (input && (s->battleState == PD_BATTLE_MOVE || (s->battleState == PD_BATTLE_BAG_OPEN && !ui->battleItem) || s->battleState == PD_BATTLE_PARTY_OPEN)) {
         skFight.actions[skFight.actionCount++] = HIT_BATTLE_CANCEL;
     } else if (input) {
-        skFight.actions[skFight.actionCount++] = HIT_BATTLE_BAG;
+        if (!ui->battleBag || ui->hiddenMenuCursor >= 0) skFight.actions[skFight.actionCount++] = HIT_BATTLE_BAG;
         if (ui->lastBallItem > 0) skFight.actions[skFight.actionCount++] = HIT_BATTLE_BALL;
         if (ui->undoTurns > 0) skFight.actions[skFight.actionCount++] = HIT_BATTLE_UNDO;
         if (!s->isTrainer) skFight.actions[skFight.actionCount++] = HIT_BATTLE_RUN;
@@ -786,6 +786,15 @@ void ui_battle_order(struct pd_ui* ui, int id, const struct pd_snapshot* s) {
     if (id == HIT_BATTLE_CANCEL) ui->battleFinal = false;
     ui->battleStay = id == HIT_BATTLE_CANCEL || id == HIT_BATTLE_AIM || id == HIT_BATTLE_AIM + 1 || (id >= HIT_BATTLE_MOVE && id < HIT_BATTLE_MOVE + PD_NUM_MOVES) ||
                      (slot && !ui->battleFinal && s->battleState == PD_BATTLE_ACTION);
+}
+
+void pd_ui_battle_item(struct pd_ui* ui, const struct pd_snapshot* s) {
+    const bool right = sk_asked(ui, s) == 2;
+    if (ui->tab != PD_TAB_BATTLE) ui_battle_start(ui);
+    ui->tab = PD_TAB_BATTLE;
+    ui->bagAct = 0;
+    ui->battleFinal = !s->isDouble || s->isMulti || !sk_alive(s, 2) || right;
+    ui->battleStay = !ui->battleFinal;
 }
 
 bool pd_ui_battle_open(struct pd_ui* ui) {

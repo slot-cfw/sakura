@@ -389,6 +389,7 @@ struct pd_host_info {
     bool canSwitchParty; // the summary's SWITCH (MonDetailScreen's): the host can trade two party records
     bool (*itemCanUse)(int item);  // Optional: what the bag's USE / GIVE can do with an item
     bool (*itemCanGive)(int item);
+    bool bagActs;
     bool hasStates;     // Optional: the STATES tab's slots below (the 3DS)
     struct pd_state_slot slots[PD_STATE_SLOTS];
     bool undoSave, undoLoad; // STATES' UNDO has something to put back
@@ -814,7 +815,8 @@ struct pd_ui {
     bool bagGrid, dexSplit, pageFollow, monPage, boxGrid, boxPlacing, boxListOpen, mapSide, partyCards, partyMoving;
     bool partyDragging, battleWide, battleSendIn, battleOnStrip;
     int battleTab, battleCursor, battlePick, battleAim, battleAsked;
-    bool battleAiming, battleStay, battleFinal;
+    bool battleAiming, battleStay, battleFinal, battleSpent, battleBag, battleItem, itemPage;
+    int bagAct, bagActs, itemCursor;
     int partyHeld, partyDragTo, partyDragX, partyDragY, partyPress, partySettle, partySettleFrom, partySettleTo;
     int monScroll, boxCursor;
     int bagCursor, bagCursorPocket, bagRowCount, dexCursor, dexPaneKey, pageStrip, pageTab;
@@ -958,6 +960,8 @@ void pd_ui_guide_boss_note(char*, size_t, const char* place, int count, int ace,
 void pd_ui_dex_view(struct pd_ui*,struct pd_canvas*,const struct pd_game*,const struct pd_snapshot*,int selected);
 void pd_ui_bag_cycle_sort(struct pd_ui*);
 bool pd_ui_top_tab(struct pd_ui*, int dir);
+void pd_ui_battle_item(struct pd_ui*, const struct pd_snapshot*);
+bool pd_ui_item_control(struct pd_ui*, int dx, int dy, bool accept);
 bool pd_ui_bag_grid_control(struct pd_ui*, int dx, int dy, bool accept, bool sort);
 bool pd_ui_dex_split_control(struct pd_ui*, int dx, int dy, bool accept, bool select);
 bool pd_ui_mon_control(struct pd_ui*, int dx, int dy, bool accept);
