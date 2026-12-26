@@ -6678,7 +6678,11 @@ RETRO_API void retro_run(void) {
     // held through the open gives no new press until it's let go.
     if (!wasCompanion && companion) {
       pressedKeys = 0;
-      bar_enter(&ui);
+      if (ui_sakura(&host)) {
+        snapshot();
+        pd_ui_update(&ui, &snap);
+      }
+      if (!ui_sakura(&host) || !pd_ui_battle_open(&ui)) bar_enter(&ui);
     }
   }
   // The HUD button: the cursor goes onto the HUD, the D-pad moves it, A presses what it is on, B / the button leave.

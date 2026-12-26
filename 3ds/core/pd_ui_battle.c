@@ -11,13 +11,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "pd_battle_numbers.h"
+#include "pd_binput.h"
 #include "pd_dex.h"
 #include "pd_gb.h"
 #include "pd_tr.h"
 #include "pd_icon.h"
 #include "pd_tables.h"
+#include "pd_sakura.h"
 #include "pd_ui_internal.h"
 #include "pd_wings.h"
 
@@ -828,6 +831,8 @@ static void info(struct pd_canvas* c, const struct battle_data* d, const struct 
     if (hints && foe2) matchups(c, d, foe2, rx, y + split + 2, half, bottom);
 }
 
+#include "pd_sakura_battle.inc"
+
 void ui_battle_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s) {
     ui_game = g;
     const struct battle_data data = {g, ui->battleSource};
@@ -846,6 +851,10 @@ void ui_battle_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* 
     }
     if (!s->inBattle || !youB->species) {
         ui_notice(c, "NO BATTLE", "A battle opens this tab by itself,", "and its end takes you back.");
+        return;
+    }
+    if (sk_battle_shown(ui, c, g, s)) {
+        sk_battle(ui, c, &data, s);
         return;
     }
     bool controls = ui_battle_controls_usable(ui, s);
@@ -948,6 +957,12 @@ bool ui_battle_act(struct pd_ui* ui, int id) {
     if (id == HIT_BATTLE_SUGGEST || id == HIT_BATTLE_INFO) {
         ui->battlePane = id == HIT_BATTLE_SUGGEST;
         ui->battleInfoOpen = true;
+        return true;
+    }
+    if (id >= HIT_BATTLE_TAB && id < HIT_BATTLE_TAB + 3) {
+        ui->pageStrip = 0;
+        ui->battleOnStrip = false;
+        sk_battle_open(ui, id - HIT_BATTLE_TAB);
         return true;
     }
     if (id == HIT_FOE_DETAILS) {

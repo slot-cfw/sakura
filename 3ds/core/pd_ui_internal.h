@@ -176,6 +176,7 @@ enum {
     HIT_BATTLE_MOVE = 3035, // + move
     HIT_BATTLE_UNDO = 3040, // UNDO TURN
     HIT_BATTLE_BALL = 3041, // LAST BALL
+    HIT_BATTLE_TAB = 3042,
     HIT_STATE_SLOT = 3050, // + slot
     HIT_STATE_SAVE = 3070,
     HIT_STATE_LOAD = 3071,
@@ -288,6 +289,7 @@ enum setting_row {
     SETTING_PLAYS_AS,     // hosts with gameOptions: the game an unknown build is read as (WHICH GAME IS THIS?)
     SETTING_MAP_OPENS_ON, // hosts with areaMapSupported: AUTO / AREA MAP / REGION MAP (a pick-list)
     SETTING_MAP_ITEMS,    // hosts with areaMapSupported: ON / OFF
+    SETTING_EXTRA_TOOLS,
     SETTING_SETTINGS_FOR, // hosts with perGameSettings: ALL GAMES / THIS GAME, flips in place
     SETTING_RESET_GAME,   // ... RESET THIS GAME, once the game has its own values
     SETTING_STATUS_BAR,   // hosts with hasStatusBar: flips in place
@@ -469,6 +471,8 @@ void ui_gen5_backdrop(struct pd_ui* ui, struct pd_canvas* c, const struct pd_sna
 bool ui_gen5_style(const struct pd_ui* ui, const struct pd_game* g);
 // BATTLE INFO on (INFO, SUGGESTIONS and the move ratings), and the ratings with BATTLE HINTS too.
 bool ui_battle_info_on(const struct pd_ui* ui);
+void ui_battle_start(struct pd_ui* ui);
+bool ui_battle_step(struct pd_ui* ui, int dir);
 bool ui_battle_hints_on(const struct pd_ui* ui);
 // The battle's touch input is there for a single battle (whatever the game waits for now).
 bool ui_battle_input_on(const struct pd_ui* ui, const struct pd_snapshot* s);

@@ -44,6 +44,7 @@ static const char* const TAB_LABELS[PD_TAB_COUNT] = {
 const char* ui_tab_label(enum pd_tab t) {
     // MISSIONS is QUESTS where the game says so (companionTabLabel: Odyssey's and Rhythm's flag quests).
     if (t == PD_TAB_MISSIONS && ui_game && ui_game->cfg && ui_game->cfg->missionLayout == 2) return pd_tr("QUESTS");
+    if (t == PD_TAB_BOXES && ui_bar_height) return pd_tr("PC");
     return t < PD_TAB_COUNT ? pd_tr(TAB_LABELS[t]) : "";
 }
 
@@ -56,6 +57,8 @@ const struct pd_art* ui_tab_art(enum pd_tab t) {
 bool ui_tab_available(const struct pd_ui* ui, const struct pd_game* g, enum pd_tab t) {
     // A backend that draws its own tabs (ui->content) says which it has; 0 = every tab this game has.
     if (ui->availableTabs && !(ui->availableTabs & (1u << t))) return false;
+    if (ui_bar_height && ui->settings && ui->settings->noExtraTools &&
+        (t == PD_TAB_GUIDE || t == PD_TAB_NUZLOCKE || t == PD_TAB_HUNT || t == PD_TAB_CARD)) return false;
     if (ui->content) return true;
     const struct pd_config* cfg = g ? g->cfg : NULL;
     switch (t) {
@@ -246,6 +249,7 @@ void pd_ui_update(struct pd_ui* ui, const struct pd_snapshot* s) {
         // BATTLE VIEW: INFO or SUGGESTIONS first, or the buttons (always the buttons with BATTLE INFO off).
         ui->battlePane = ui->settings && ui->settings->battleView == 2 && ui_battle_info_on(ui) ? 1 : 0;
         ui->battleInfoOpen = ui->settings && ui->settings->battleView != 0 && ui_battle_info_on(ui);
+        ui_battle_start(ui);
         ui->ranAway = ui->ranWaited = false;
         ui->foeSeen = 0;
         ui->foeSelected = -1;
@@ -485,7 +489,7 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
     ui_bar_height = !ui_sakura(host) ? 0 : c->h >= 300 ? 40 : c->h >= 240 ? 28 : 0;
     ui->hitCount = 0;
     ui->startId = -1;
-    ui->monPage = ui->boxGrid = ui->boxPlacing = ui->mapSide = ui->partyCards = ui->guideWide = ui->moreTiles = false;
+    ui->monPage = ui->boxGrid = ui->boxPlacing = ui->mapSide = ui->partyCards = ui->guideWide = ui->moreTiles = ui->battleWide = false;
     if (ui->tab != PD_TAB_PARTY || ui->overlay != PD_OVERLAY_NONE || ui->summarySlot >= 0 || ui->partyHeld > s->partyCount) ui->partyHeld = 0;
     if (ui->tab != PD_TAB_PARTY || ui->summarySlot < 0) ui->boxDepositing = false;
     if (ui->overlay != PD_OVERLAY_PICK_BOX) ui->boxListOpen = false;
@@ -525,6 +529,7 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
         if (ui->tab == PD_TAB_BATTLE && ui->overlay != PD_OVERLAY_MORE && !pd_gb_look) {
             // BATTLE STYLE > GEN 5: Black's dark closed-ball screen instead, behind INFO / SUGGESTIONS too.
             if (gen5) ui_gen5_backdrop(ui, b, s);
+            else if (ui_bar_height) pd_fill(b, 0, 0, b->w, b->h, pd_style ? pd_style->well : pd_backdrop_colors[0]);
             else pd_battle_backdrop(b);
         }
         else if (pd_ui_backdrop_hook && pd_ui_backdrop_hook(b)) {} // MY LOOK's picture, whatever the game
@@ -792,6 +797,7 @@ static void act(struct pd_ui* ui, int id) {
         if (ui->tab == PD_TAB_BATTLE) {
             ui->battlePane = ui->settings && ui->settings->battleView == 2 && ui_battle_info_on(ui) ? 1 : 0;
             ui->battleInfoOpen = ui->settings && ui->settings->battleView != 0 && ui_battle_info_on(ui);
+            ui_battle_start(ui);
         }
     } else if (id == HIT_MORE) {
         ui->overlay = ui->overlay == PD_OVERLAY_MORE ? PD_OVERLAY_NONE : PD_OVERLAY_MORE;
@@ -896,6 +902,9 @@ static void act(struct pd_ui* ui, int id) {
         ui->action = PD_ACTION_SETTINGS_SCOPE;
     } else if (id == HIT_SETTING + SETTING_RESET_GAME) {
         ui->action = PD_ACTION_SETTINGS_RESET_GAME;
+    } else if (id == HIT_SETTING + SETTING_EXTRA_TOOLS) {
+        ui->settings->noExtraTools = !ui->settings->noExtraTools;
+        ui->action = PD_ACTION_SETTINGS_CHANGED;
     } else if (id == HIT_SETTING + SETTING_MAP_ITEMS) {
         ui->settings->mapItems = !ui->settings->mapItems;
         ui->action = PD_ACTION_SETTINGS_CHANGED;
@@ -1403,6 +1412,7 @@ bool pd_ui_top_tab(struct pd_ui* ui, int dir) {
     case PD_TAB_PARTY:
         if (ui->boxPlacing) return ui_box_step(ui, dir);
         return ui->monPage ? ui_mon_step(ui, dir) : ui_summary_step(ui, dir);
+    case PD_TAB_BATTLE: return ui_battle_step(ui, dir);
     case PD_TAB_MAP: return ui->mapSide && ui_map_step(ui);
     case PD_TAB_SETTINGS: return ui_settings_step(ui, dir);
     case PD_TAB_GUIDE:

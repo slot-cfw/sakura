@@ -234,7 +234,7 @@ static bool sk_box_list(struct pd_ui* ui, struct pd_canvas* c, const struct pd_b
     sk_chip(ui, c, MARGIN, CONTENT_Y, w, z.strip, "", false, false, HIT_NO);
     const bool back = ui->pressedId == HIT_NO;
     pd_triangle(c, MARGIN + 9, CONTENT_Y + z.strip / 2 - 6, 6, PD_LEFT, pd_chip_text(back));
-    sk_text(c, MARGIN + 24, CONTENT_Y, z.strip, w - 34, pd_tr("BOXES"), pd_chip_text(back), pd_chip_shadow(back), z.title);
+    sk_text(c, MARGIN + 24, CONTENT_Y, z.strip, w - 34, pd_tr("PC"), pd_chip_text(back), pd_chip_shadow(back), z.title);
     const int f = pd_list_box(c, MARGIN, y, w, h), ix = MARGIN + f, iy = y + f, ih = h - 2 * f, total = b->boxCount * z.line;
     const int iw = w - 2 * f - (total > ih ? 10 : 0), at = ui->focusId - HIT_BOX_PICK;
     static int seen = -1;

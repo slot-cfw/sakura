@@ -47,11 +47,12 @@ static bool bag_browsing(const struct pd_ui *u) {
 static bool page_cursor(const struct pd_ui *u) {
   return u->overlay == PD_OVERLAY_NONE && !u->itemPicking &&
          ((u->tab == PD_TAB_BAG && u->bagGrid) || (u->tab == PD_TAB_DEX && u->dexSplit) || u->monPage || u->boxGrid || u->boxPlacing ||
-          (u->tab == PD_TAB_GUIDE && u->guideWide));
+          (u->tab == PD_TAB_GUIDE && u->guideWide) || (u->tab == PD_TAB_BATTLE && u->battleWide));
 }
 static bool page_control(struct pd_ui *u, int dx, int dy, bool accept, bool select) {
   if (u->boxPlacing) return pd_ui_place_control(u, dx, dy, accept, select);
   if (u->monPage) return pd_ui_mon_control(u, dx, dy, accept);
+  if (u->tab == PD_TAB_BATTLE) return pd_ui_battle_control(u, dx, dy, accept);
   if (u->tab == PD_TAB_GUIDE) return pd_ui_guide_wide_control(u, dx, dy, accept, select);
   if (u->boxGrid) return pd_ui_boxes_control(u, dx, dy, accept, select);
   return u->tab == PD_TAB_BAG ? pd_ui_bag_grid_control(u, dx, dy, accept, select)

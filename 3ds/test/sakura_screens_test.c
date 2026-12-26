@@ -1,4 +1,5 @@
 #include "../core/pd_area_map.h"
+#include "../core/pd_binput.h"
 #include "../core/pd_boxes.h"
 #include "../core/pd_dex.h"
 #include "../core/pd_guide.h"
@@ -835,12 +836,263 @@ static void test_more(int w, int h, bool dark) {
     shot("more-all");
     tap(HIT_OPTION + 1);
     assert(ui.overlay != PD_OVERLAY_MORE && ui.moreOpened);
+    static const enum pd_tab EXTRA[] = { PD_TAB_GUIDE, PD_TAB_NUZLOCKE, PD_TAB_HUNT, PD_TAB_CARD };
+    settings.tabBar = 1 << PD_TAB_PARTY | 1 << PD_TAB_DEX | 1 << PD_TAB_MAP | 1 << PD_TAB_BAG | 1 << PD_TAB_BOXES;
+    ui.tab = PD_TAB_PARTY;
+    ui.overlay = PD_OVERLAY_NONE;
+    draw();
+    assert(hit(HIT_MORE));
+    ui.action = PD_ACTION_NONE;
+    ui.tab = PD_TAB_SETTINGS;
+    ui_press(&ui, HIT_SETTING + SETTING_EXTRA_TOOLS);
+    assert(settings.noExtraTools && ui.action == PD_ACTION_SETTINGS_CHANGED);
+    ui.tab = PD_TAB_PARTY;
+    draw();
+    for (int i = 0; i < 4; i++) assert(!ui_tab_available(&ui, &game, EXTRA[i]) && !hit(HIT_TAB + EXTRA[i]));
+    assert(!hit(HIT_MORE) && hit(HIT_TAB + PD_TAB_BOXES));
+    shot("no-extras");
+    settings.tabBar = 1 << PD_TAB_GUIDE | 1 << PD_TAB_PARTY;
+    draw();
+    assert(hit(HIT_TAB + PD_TAB_PARTY) && !hit(HIT_TAB + PD_TAB_GUIDE));
+    settings.noExtraTools = false;
+    draw();
+    assert(hit(HIT_TAB + PD_TAB_GUIDE));
 }
 
 static bool top(int dir) {
     const bool moved = pd_ui_top_tab(&ui, dir);
     draw();
     return moved;
+}
+
+static struct {
+    bool busy, canSwitch;
+    int action, move, slot, back;
+} pressed;
+
+static bool input_can(void* ctx) { (void) ctx; return pressed.canSwitch; }
+static bool input_busy(void* ctx) { (void) ctx; return pressed.busy; }
+static void input_action(void* ctx, enum pd_battle_action action) { (void) ctx; pressed.action = action; }
+static void input_move(void* ctx, int index) { (void) ctx; pressed.move = index; }
+static void input_switch(void* ctx, uint32_t personality, int slot) { (void) ctx; (void) personality; pressed.slot = slot; }
+static void input_back(void* ctx) { (void) ctx; pressed.back++; }
+
+static bool fight(int dx, int dy, bool a) {
+    const bool kept = pd_ui_battle_control(&ui, dx, dy, a);
+    draw();
+    return kept;
+}
+
+static struct pd_battle_mon battler(const char* name, int level, int hp, int maxHp, const char* const moves[4]) {
+    struct pd_battle_mon b;
+    memset(&b, 0, sizeof b);
+    b.species = species(name);
+    b.level = level;
+    b.hp = hp;
+    b.maxHp = maxHp;
+    pd_species_type_pair(&game, b.species, &b.type1, &b.type2);
+    for (int i = 0; i < 4; i++) {
+        b.moves[i] = moves[i] ? move(moves[i]) : 0;
+        b.pp[i] = moves[i] ? 10 + i * 5 : 0;
+    }
+    for (int i = 0; i < 5; i++) b.stats[i] = 12 + level;
+    b.hasFacts = true;
+    return b;
+}
+
+static void party_mon(int slot, const char* name, int level, int hp, int maxHp, const char* const moves[4]) {
+    const struct pd_battle_mon b = battler(name, level, hp, maxHp, moves);
+    struct pd_mon* m = &snap.party[slot];
+    *m = mon(name, name, level, hp, maxHp);
+    m->personality = 100 + slot;
+    for (int i = 0; i < 4; i++) m->moves[i] = b.moves[i], m->pp[i] = b.pp[i];
+    m->stats.valid = true;
+    for (int i = 0; i < 6; i++) m->stats.values[i] = i ? 12 + level : maxHp;
+}
+
+static const struct pd_binput_driver DRIVER = { NULL, input_can, input_busy, input_action, input_move, input_switch, input_back };
+
+static void open_battle(int w, int h, bool dark) {
+    static struct pd_binput input;
+    static const char* const WHISMUR[4] = { "POUND", "UPROAR", "ASTONISH", "HOWL" };
+    static const char* const MAKUHITA[4] = { "TACKLE", "FOCUS ENERGY", "LEER", NULL };
+    static const char* const DUSTOX[4] = { "CONFUSION", "GUST", NULL, NULL };
+    static const char* const MARILL[4] = { "WATER GUN", "TACKLE", NULL, NULL };
+    static const char* const GROVYLE[4] = { "ABSORB", "POUND", NULL, NULL };
+    static const char* const PIKACHU[4] = { "GROWL", NULL, NULL, NULL };
+    start(w, h, PD_TAB_PARTY, dark);
+    settings.battleView = 0;
+    ui.overlay = PD_OVERLAY_NONE;
+    party_mon(0, "GROVYLE", 16, 47, 47, GROVYLE);
+    party_mon(1, "WHISMUR", 12, 39, 39, WHISMUR);
+    party_mon(2, "DUSTOX", 15, 20, 45, DUSTOX);
+    party_mon(3, "MARILL", 13, 41, 41, MARILL);
+    party_mon(4, "PIKACHU", 14, 0, 35, PIKACHU);
+    party_mon(5, "PIKACHU", 14, 35, 35, PIKACHU);
+    snap.battlers[PD_POS_PLAYER_LEFT] = battler("WHISMUR", 12, 39, 39, WHISMUR);
+    snap.battlers[PD_POS_OPPONENT_LEFT] = battler("MAKUHITA", 8, 30, 30, MAKUHITA);
+    snap.inBattle = true;
+    snap.battleState = PD_BATTLE_ACTION;
+    snap.foeActive = snap.foeNext = -1;
+    memset(&input, 0, sizeof input);
+    input.driver = &DRIVER;
+    memset(&pressed, 0, sizeof pressed);
+    pressed.action = pressed.move = pressed.slot = -1;
+    pressed.canSwitch = true;
+    ui.battleInput = &input;
+    ui.lastBallItem = item("POKé BALL");
+    ui.lastBallCount = 6;
+    pd_ui_update(&ui, &snap);
+    draw();
+}
+
+static void test_battle(int w, int h, bool dark) {
+    open_battle(w, h, dark);
+    assert(ui.tab == PD_TAB_BATTLE && ui.battleWide && ui.battleTab == 0);
+    assert(hit(HIT_BATTLE_TAB) && hit(HIT_BATTLE_TAB + 1) && hit(HIT_BATTLE_TAB + 2));
+    assert(hit(HIT_BATTLE_BAG) && hit(HIT_BATTLE_BALL) && hit(HIT_BATTLE_RUN) && !hit(HIT_BATTLE_CANCEL) && !hit(HIT_BATTLE_POKEMON));
+    shot("battle-fight");
+    assert(ui.battleCursor < 2);
+    fight(0, 0, true);
+    assert(pressed.move == ui.battleCursor);
+    ui.battleCursor = 0;
+    draw();
+    assert(fight(1, 0, false) && ui.battleCursor == 1 && fight(1, 0, false) && ui.battleCursor == 1);
+    assert(fight(0, 1, false) && ui.battleCursor == 3 && fight(0, 1, false) && ui.battleCursor == 6);
+    assert(fight(0, 0, true) && pressed.action == PD_ACT_RUN && ui.ranAway);
+    ui.ranAway = false;
+    assert(fight(-1, 0, false) && ui.battleCursor == 5 && fight(0, 0, true) && ui.action == PD_ACTION_LAST_BALL);
+    ui.action = PD_ACTION_NONE;
+    assert(fight(-1, 0, false) && fight(0, 0, true) && pressed.action == PD_ACT_BAG);
+    assert(!fight(0, 1, false) && fight(0, -1, false) && ui.battleCursor == 2);
+    assert(fight(0, -1, false) && fight(0, -1, false) && ui.pageStrip == 1);
+    assert(fight(1, 0, false) && ui.battleTab == 1 && ui.pageStrip == 2 && fight(0, 1, false) && !ui.pageStrip);
+    assert(!hit(HIT_BATTLE_BAG));
+    shot("battle-foe");
+    see("MAKUHITA", true);
+    draw();
+    shot("battle-foe-caught");
+    assert(!fight(0, 1, false));
+    assert(top(1) && ui.battleTab == 2 && !ui.pageStrip);
+    shot("battle-switch");
+    assert(ui.battlePick == 1 && !hit(HIT_SLOT + 1) && !hit(HIT_SLOT + 4) && hit(HIT_SLOT) && hit(HIT_SLOT + 2));
+    pressed.slot = -1;
+    assert(fight(0, -1, false) && !ui.battlePick && fight(0, 0, true) && pressed.slot == -1);
+    assert(fight(0, 1, false) && fight(0, 0, true) && pressed.slot == 2);
+    for (int i = 0; i < 4; i++) assert(fight(0, 1, false));
+    assert(ui.battlePick == 5 && !fight(0, 1, false));
+    pressed.slot = -1;
+    fight(0, 0, true);
+    assert(pressed.slot == -1);
+    assert(top(1) && ui.battleTab == 0 && top(-1) && ui.battleTab == 2);
+    pressed.canSwitch = false;
+    draw();
+    ui.battlePick = 1;
+    pressed.action = -1;
+    fight(0, 0, true);
+    assert(pressed.action == PD_ACT_POKEMON);
+    pressed.canSwitch = true;
+    tap(HIT_BATTLE_TAB);
+    assert(ui.battleTab == 0);
+
+    pressed.busy = true;
+    draw();
+    assert(!hit(HIT_BATTLE_MOVE) && !hit(HIT_BATTLE_BAG));
+    pressed.move = -1;
+    ui.battleCursor = 0;
+    fight(0, 0, true);
+    assert(pressed.move == -1);
+    shot("battle-busy");
+    pressed.busy = false;
+    snap.battleState = PD_BATTLE_BAG_OPEN;
+    ui.lastBallItem = 0;
+    draw();
+    assert(hit(HIT_BATTLE_CANCEL) && !hit(HIT_BATTLE_MOVE) && !hit(HIT_BATTLE_RUN));
+    tap(HIT_BATTLE_CANCEL);
+    assert(pressed.back == 1);
+    shot("battle-back");
+    snap.battleState = PD_BATTLE_MOVE;
+    snap.battlers[PD_POS_PLAYER_LEFT].pp[0] = 0;
+    snap.battlers[PD_POS_PLAYER_LEFT].moves[3] = 0;
+    snap.battlers[PD_POS_PLAYER_LEFT].status = 8;
+    snap.battlers[PD_POS_OPPONENT_LEFT].hp = 4;
+    draw();
+    assert(hit(HIT_BATTLE_CANCEL) && !hit(HIT_BATTLE_MOVE) && hit(HIT_BATTLE_MOVE + 1) && !hit(HIT_BATTLE_MOVE + 3));
+    shot("battle-moves");
+    snap.battleState = PD_BATTLE_PARTY_OPEN;
+    snap.battlers[PD_POS_PLAYER_LEFT].hp = snap.party[1].hp = 0;
+    draw();
+    assert(ui.battleTab == 2 && !ui.battlePick && hit(HIT_SLOT) && !hit(HIT_SLOT + 1));
+    shot("battle-send-in");
+    snap.battleState = PD_BATTLE_ACTION;
+    draw();
+    assert(ui.battleTab == 0);
+
+    open_battle(w, h, dark);
+    snap.isTrainer = true;
+    ui.lastBallItem = 0;
+    static const char* const TEAM[] = { "MAGNEMITE", "MAKUHITA", "STEELIX", "WAILORD", "RAYQUAZA", "SKITTY" };
+    snap.foeCount = 6;
+    for (int i = 0; i < 6; i++) snap.foes[i] = mon(TEAM[i], TEAM[i], 20 + i, i ? 40 : 0, 40);
+    snap.foeActive = 1;
+    snap.foeNext = -1;
+    ui.undoTurns = 2;
+    pd_spoil.choice = PD_SPOIL_HIDE;
+    pd_ui_update(&ui, &snap);
+    ui.foeSeen |= 1;
+    draw();
+    assert(!hit(HIT_BATTLE_BALL) && hit(HIT_BATTLE_UNDO));
+    shot("battle-trainer");
+    assert(top(1) && ui.battleTab == 1 && ui.foeShown == 1);
+    shot("battle-trainer-foe");
+    assert(fight(-1, 0, false) && ui.foeShown == 0);
+    shot("battle-trainer-fainted");
+    assert(fight(1, 0, false) && ui.foeShown == 1);
+    ui.foeSeen = 63;
+    draw();
+    assert(fight(1, 0, false) && ui.foeShown == 2);
+    shot("battle-trainer-steel");
+    assert(fight(0, -1, false) && ui.pageStrip == 2 && fight(-1, 0, false) && ui.battleTab == 0);
+    snap.foeNext = 3;
+    ui.battleTab = 2;
+    draw();
+    shot("battle-next");
+
+    pd_spoil.choice = PD_SPOIL_SHOW;
+    settings.hideHints = true;
+    draw();
+    shot("battle-switch-plain");
+    tap(HIT_BATTLE_TAB + 1);
+    shot("battle-foe-plain");
+    tap(HIT_BATTLE_TAB);
+    shot("battle-fight-plain");
+    settings.noBattleInfo = true;
+    draw();
+    assert(!hit(HIT_BATTLE_TAB + 1) && top(1) && ui.battleTab == 2 && top(1) && ui.battleTab == 0);
+    settings.noBattleInfo = settings.hideHints = false;
+    settings.battleCoach = true;
+    host.battleCoachSupported = true;
+    draw();
+    shot("battle-coach");
+    settings.battleCoach = false;
+    ui.barFocus = true;
+    ui.battleTab = 2;
+    assert(pd_ui_battle_open(&ui) && !ui.barFocus && ui.battleTab == 0);
+    settings.battleView = 1;
+    assert(pd_ui_battle_open(&ui) && ui.battleTab == 1);
+    settings.battleView = 0;
+    ui.battleInput = NULL;
+    ui.battleTab = 0;
+    draw();
+    assert(!hit(HIT_BATTLE_MOVE) && !hit(HIT_BATTLE_BAG));
+    shot("battle-read-only");
+    snap.isDouble = true;
+    draw();
+    assert(!ui.battleWide);
+    shot("battle-double");
+    snap.inBattle = false;
+    pd_ui_update(&ui, &snap);
+    assert(ui.tab == PD_TAB_PARTY && !pd_ui_battle_open(&ui));
 }
 
 static void test_top_tabs(void) {
@@ -923,6 +1175,14 @@ static void test_languages(int w, int h) {
         draw();
         snprintf(name, sizeof name, "lang%d-map", lang);
         shot(name);
+        open_battle(w, h, true);
+        settings.language = lang;
+        for (int i = 0; i < 3; i++) {
+            ui.battleTab = i;
+            draw();
+            snprintf(name, sizeof name, "lang%d-battle%d", lang, i);
+            shot(name);
+        }
     }
 }
 
@@ -970,6 +1230,7 @@ int main(int argc, char** argv) {
                 test_map(w, h, dark);
                 test_guide(w, h, dark);
                 test_more(w, h, dark);
+                test_battle(w, h, dark);
             }
         }
         test_languages(w, h);

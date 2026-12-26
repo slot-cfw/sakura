@@ -127,6 +127,7 @@ struct pd_settings {
     bool noBattleInfo;    // BATTLE INFO off: the battle buttons alone, no INFO / SUGGESTIONS or move ratings
     int battleView;      // BATTLE VIEW: BUTTONS, INFO or SUGGESTIONS (what the BATTLE tab opens on)
     int mapOpensOn;      // MAP OPENS ON: 0 AUTO, 1 AREA MAP, 2 REGION MAP (the app's MapOpensOn)
+    bool noExtraTools;
     bool mapItems;       // MAP ITEMS: the AREA map's item balls and hidden items (OFF: it shows where things are)
     int gameClock;       // GAME CLOCK: the running game's (0 REAL, 1 MORNING, 2 DAY, 3 NIGHT); the host keeps it per game
     bool expandMenus;    // EXPAND MENUS: a menu screen's sides wide too (off: plain black beside it, the app's default)
@@ -811,7 +812,8 @@ struct pd_ui {
     // it, else the regional one).
     int dexScroll, dexOpen, dexNational;
     bool bagGrid, dexSplit, pageFollow, monPage, boxGrid, boxPlacing, boxListOpen, mapSide, partyCards, partyMoving;
-    bool partyDragging;
+    bool partyDragging, battleWide, battleSendIn, battleOnStrip;
+    int battleTab, battleCursor, battlePick;
     int partyHeld, partyDragTo, partyDragX, partyDragY, partyPress, partySettle, partySettleFrom, partySettleTo;
     int monScroll, boxCursor;
     int bagCursor, bagCursorPocket, bagRowCount, dexCursor, dexPaneKey, pageStrip, pageTab;
@@ -959,6 +961,8 @@ bool pd_ui_bag_grid_control(struct pd_ui*, int dx, int dy, bool accept, bool sor
 bool pd_ui_dex_split_control(struct pd_ui*, int dx, int dy, bool accept, bool select);
 bool pd_ui_mon_control(struct pd_ui*, int dx, int dy, bool accept);
 bool pd_ui_boxes_control(struct pd_ui*, int dx, int dy, bool accept, bool select);
+bool pd_ui_battle_control(struct pd_ui*, int dx, int dy, bool accept);
+bool pd_ui_battle_open(struct pd_ui*);
 bool pd_ui_party_hold(struct pd_ui*, int slot);
 bool pd_ui_place_control(struct pd_ui* ui, int dx, int dy, bool accept, bool select);
 bool pd_ui_guide_wide_control(struct pd_ui* ui, int dx, int dy, bool accept, bool filter);

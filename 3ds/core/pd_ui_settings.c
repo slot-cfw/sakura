@@ -653,6 +653,7 @@ static void compact_rows(struct pd_ui* ui, struct pd_canvas* c, int ix, int* yp,
     pendingGroup = "COMPANION";
     snprintf(buf, sizeof(buf), pd_tr("%d TABS"), ui_bar_count(ui));
     setting(ui, c, ix, yp, iw, SETTING_TAB_BAR, "TAB BAR", buf);
+    if (ui_sakura(host)) setting(ui, c, ix, yp, iw, SETTING_EXTRA_TOOLS, "EXTRA TOOLS", st->noExtraTools ? "OFF" : "ON");
     front_rows(ui, c, ix, yp, iw, host, "COMPANION");
     pendingGroup = "CONTROLS";
     front_rows(ui, c, ix, yp, iw, host, "CONTROLS");

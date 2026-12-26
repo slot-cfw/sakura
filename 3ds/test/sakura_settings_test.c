@@ -157,6 +157,11 @@ static void test_moved_rows(void) {
     draw();
     tap(HIT_SETTINGS_GROUP + 6);
     assert(hit(HIT_SETTING + SETTING_TAB_BAR) && !offered(6, SETTING_COMPANION_BTN));
+    tap(HIT_SETTING + SETTING_EXTRA_TOOLS);
+    assert(settings.noExtraTools && ui.action == PD_ACTION_SETTINGS_CHANGED);
+    tap(HIT_SETTING + SETTING_EXTRA_TOOLS);
+    assert(!settings.noExtraTools);
+    ui.action = PD_ACTION_NONE;
     assert(offered(7, SETTING_COMPANION_BTN) && offered(7, SETTING_QUICK_BTN));
 }
 

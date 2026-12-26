@@ -152,6 +152,7 @@ bool pd_settings_load(struct pd_settings* s, const char* path) {
         else if (!strcmp(key, "ffmusic")) s->ffMusicOff = atoi(value) == 0;
         else if (!strcmp(key, "ffsteady")) s->ffMusicSteady = atoi(value) != 0;
         else if (!strcmp(key, "mapopens")) s->mapOpensOn = atoi(value) >= 0 && atoi(value) <= 2 ? atoi(value) : 0;
+        else if (!strcmp(key, "extratools")) s->noExtraTools = atoi(value) == 0;
         else if (!strcmp(key, "mapitems")) s->mapItems = atoi(value) != 0;
         else if (!strcmp(key, "ffnormal")) s->ffNormal = atoi(value) != 0;
         else if (!strcmp(key, "cheats")) s->cheats = atoi(value) != 0;
@@ -332,6 +333,7 @@ bool pd_settings_save(const struct pd_settings* s, const char* path) {
     fprintf(f, "darkauto=%d\nview=%d\nfontsmooth=%d\nfontretro=%d\nfontsize=%d\ngrouptabs=%d\ncompanionbg=%d\nmythemeingame=%d\n", s->darkAuto ? 1 : 0, s->viewModern ? 1 : 0, s->fontSmooth, s->fontRetro, s->fontSize,
             s->noGroupTabs ? 0 : 1, s->companionBg, s->myThemeInGame ? 1 : 0);
     fprintf(f, "mapopens=%d\nmapitems=%d\n", s->mapOpensOn, s->mapItems ? 1 : 0);
+    fprintf(f, "extratools=%d\n", s->noExtraTools ? 0 : 1);
     fprintf(f, "librarygrid=%d\nlibraryrecent=%d\n", s->libraryGrid, s->libraryRecent);
     fprintf(f, "speed=%d\nvolume=%d\nnohints=%d\nonetap=%d\nmute=%d\nautorun=%d\nperf=%d\n", s->gameSpeed,
             s->gameVolume, s->hideHints, s->oneTapMoves, s->gameMuted, s->autoRun, s->showPerf ? 1 : 0);
