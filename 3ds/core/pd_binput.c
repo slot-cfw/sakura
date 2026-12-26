@@ -705,3 +705,9 @@ void pd_binput_back(struct pd_binput* b) {
     if (b->gb) press_gb(b, PD_KEY_B);
     else press(b, PD_KEY_B);
 }
+
+bool pd_binput_tap(struct pd_binput* b, int key) {
+    if (!b->gb || b->queueCount || b->framesLeft > 0) return false;
+    pulse(b, key, 2 * GB_PRESS_FRAMES, 2 * GB_PRESS_FRAMES);
+    return true;
+}

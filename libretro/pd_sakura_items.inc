@@ -24,7 +24,9 @@ static struct {
   const struct pd_config *cfg;
 } bagTm;
 
-static bool bag_busy(void) { return bagJob.stage != BAG_IDLE; }
+static bool gb_battle_busy(void);
+static void gb_battle_drop(void);
+static bool bag_busy(void) { return bagJob.stage != BAG_IDLE || gb_battle_busy(); }
 
 static uint32_t rom_word(const uint8_t *rom, size_t len, uint32_t at) {
   const uint32_t o = at - 0x08000000u;
@@ -183,6 +185,31 @@ static bool bag_battle_open(void) {
 
 static bool bag_flute(int item) { return item >= FLUTE_FIRST && item <= FLUTE_LAST; }
 
+static bool bag_show_targets(void) {
+  bool any = false;
+  memset(ui.itemSlots, 0, sizeof ui.itemSlots);
+  for (int i = 0; i < bagTargets.count; i++) {
+    ui.itemSlots[i].ok = bagTargets.slots[i].verdict == PD_SLOT_OK;
+    ui.itemSlots[i].heldItem = bagTargets.slots[i].heldItem;
+    memcpy(ui.itemSlots[i].moves, bagTargets.slots[i].moves, sizeof ui.itemSlots[i].moves);
+    any |= ui.itemSlots[i].ok;
+  }
+  return any;
+}
+
+#ifdef PD_ARMGBA
+static void gi_setup(const uint8_t *rom, size_t len) { (void)rom; (void)len; }
+static bool gi_on(void) { return false; }
+static void gb_battle_drop(void) {}
+static bool gb_battle_busy(void) { return false; }
+static bool gb_bag_can_use(int item) { return !item; }
+static bool gb_bag_can_give(int item) { return !item; }
+static void gb_bag_tick(void) {}
+#else
+#include "pd_sakura_gb_field.inc"
+#include "pd_sakura_gb_battle.inc"
+#endif
+
 static bool bag_can_use(int item) {
   if (item <= 0 || item >= BAG_ITEMS) return false;
   if (snap.inBattle) {
@@ -200,6 +227,7 @@ static bool bag_can_use(int item) {
 static bool bag_can_give(int item) { return !snap.inBattle && snap.partyCount > 0 && (pd_items_can_give(item) || bag_mail(item)); }
 
 static void bag_drop(void) {
+  gb_battle_drop();
   memset(&bagJob, 0, sizeof bagJob);
   bagJob.battler = -1;
   memset(&bagTm, 0, sizeof bagTm);
@@ -218,6 +246,12 @@ static void bag_setup(const uint8_t *rom, size_t len) {
     bag_routes_find(rom, len);
   }
   bagBattleOk = bagFieldOk && ballOk && bagKinds[13] && game.cfg->battleTypeFlags && game.cfg->battlerPartyIndexes && bag_reshow_find(rom, len);
+  gi_setup(rom, len);
+  if (gi_on()) {
+    host.bagActs = true;
+    host.itemCanUse = gb_bag_can_use;
+    host.itemCanGive = gb_bag_can_give;
+  }
   if (!bagFieldOk) return;
   host.bagActs = true;
   host.itemCanUse = bag_can_use;
@@ -251,18 +285,6 @@ static void bag_battle_targets(int item) {
       t->verdict = PD_SLOT_OK;
     }
   }
-}
-
-static bool bag_show_targets(void) {
-  bool any = false;
-  memset(ui.itemSlots, 0, sizeof ui.itemSlots);
-  for (int i = 0; i < bagTargets.count; i++) {
-    ui.itemSlots[i].ok = bagTargets.slots[i].verdict == PD_SLOT_OK;
-    ui.itemSlots[i].heldItem = bagTargets.slots[i].heldItem;
-    memcpy(ui.itemSlots[i].moves, bagTargets.slots[i].moves, sizeof ui.itemSlots[i].moves);
-    any |= ui.itemSlots[i].ok;
-  }
-  return any;
 }
 
 static bool bag_order_ready(void) {
@@ -509,10 +531,15 @@ static void bag_field_apply(bool busy) {
   if (r == PD_ITEM_USED) {
     pd_items_targets(core, game.cfg, item, false, busy, &bagTargets);
     ui.itemPicking = bagTargets.result == PD_ITEM_USED && bag_show_targets();
+    ui.itemCursor = slot;
   }
 }
 
 static void bag_tick(void) {
+  if (gi_on()) {
+    gb_bag_tick();
+    return;
+  }
   if (!bagFieldOk) return;
   ui.battleBag = bagBattleOk;
   ui.battleItem = bag_busy();

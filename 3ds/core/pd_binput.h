@@ -109,6 +109,7 @@ void pd_binput_target(struct pd_binput* b, int position);
 // [slot]: its place in the party now, or -1.
 void pd_binput_switch(struct pd_binput* b, uint32_t personality, int slot);
 void pd_binput_back(struct pd_binput* b);
+bool pd_binput_tap(struct pd_binput* b, int key);
 void pd_binput_cancel(struct pd_binput* b);
 
 #endif

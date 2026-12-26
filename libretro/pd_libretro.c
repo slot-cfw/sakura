@@ -3362,6 +3362,7 @@ static void wings_sync(void) {
 }
 
 static bool bag_busy(void);
+static bool gb_battle_busy(void);
 static void bag_drop(void);
 static void bag_setup(const uint8_t *rom, size_t len);
 static bool battle_orders(void) {
@@ -3871,7 +3872,7 @@ static size_t quiet_audio(const int16_t *d, size_t frames) {
   }
   if (songKey)
     songPos += frames; // the song goes on at the game's own pace
-  if (!audioQuiet)
+  if (!audioQuiet && !gb_battle_busy())
     return sound_out(SOUND_GAME, d, frames);
   static const int16_t zeros[2 * 1024];
   for (size_t done = 0; done < frames;) {
@@ -7375,7 +7376,7 @@ RETRO_API void retro_run(void) {
     steady_tick(ff, runs);
   }
   ffShown = ff;
-  const bool ordering = battle_orders();
+  const bool ordering = battle_orders() || gb_battle_busy();
   if (battleInputOn && companion && !ordering && pd_binput_busy(&gameInput))
     companion = false; // The native battle / Bag / party resumes with the selected action.
   // The companion as a window or on a second screen keeps the game running (its keys stay the companion's while focused).
@@ -7417,7 +7418,7 @@ RETRO_API void retro_run(void) {
         pd_binput_cancel(&gameInput);
       else
         shortcutKeys = pd_binput_tick(&gameInput, &shortcutExclusive);
-      shortcutExclusive |= inputRunning || (!rewinding && (shortcutKeys || pd_binput_exclusive(&gameInput)));
+      shortcutExclusive |= inputRunning || gb_battle_busy() || (!rewinding && (shortcutKeys || pd_binput_exclusive(&gameInput)));
       if (rewinding)
         shortcutKeys = 0;
       if (shortcutExclusive)

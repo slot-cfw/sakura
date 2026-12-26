@@ -805,6 +805,7 @@ struct pd_ui {
     // USE / GIVE on the open item: the host's answer, the pick (itemPicking), a move's pick for that slot (-1 = none).
     int itemId, bagItemShown;
     bool itemGive, itemPicking;
+    int itemForget;
     int itemSlot, itemMove, itemMoveSlot;
     struct pd_item_slot itemSlots[PD_PARTY_SIZE];
 
