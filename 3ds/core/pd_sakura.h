@@ -92,7 +92,8 @@ static inline void sk_picture(struct pd_canvas* c, int x, int y, int size, const
     for (int j = 0; px && j < size; j++)
         for (int i = 0; i < size; i++) {
             const uint32_t v = px[j * from / size * from + i * from / size];
-            if (!(v & 0xFF000000u)) pd_put(c, x + i, y + j, v);
+            if (v & 0xFF000000u || x + i < c->cx0 || x + i >= c->cx1 || y + j < c->cy0 || y + j >= c->cy1) continue;
+            pd_put(c, x + i, y + j, v);
         }
 }
 

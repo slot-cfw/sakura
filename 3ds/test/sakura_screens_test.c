@@ -358,9 +358,15 @@ static void drag(int from, int to, const char* name) {
         pd_ui_touch(&ui, x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * i / 8, true);
         draw();
     }
-    if (name) shot(name);
-    pd_ui_touch(&ui, x1, y1, false);
+    if (name) {
+        assert(ui.partyDragX == x1 - x0 && ui.partyDragY == y1 - y0 && hit(from)->x == a.x && hit(from)->y == a.y);
+        shot(name);
+    }
+    pd_ui_touch(&ui, 0, 0, false);
     draw();
+    if (name) shot("dropping");
+    for (int i = 0; i < 6; i++) draw();
+    assert(!ui.partySettle);
 }
 
 static void test_party(int w, int h, bool dark) {
@@ -515,9 +521,27 @@ static void test_party(int w, int h, bool dark) {
     pd_ui_touch(&ui, cx, cy, true);
     pd_ui_touch(&ui, cx + 6, cy + 5, true);
     draw();
+    assert(!ui.partyDragging);
     pd_ui_touch(&ui, cx + 6, cy + 5, false);
     draw();
     assert(ui.summarySlot == 2 && pd_ui_back(&ui));
+    draw();
+    for (int i = 0; i < 30; i++) {
+        pd_ui_touch(&ui, cx, cy, true);
+        draw();
+    }
+    assert(ui.partyDragging && ui.partyHeld == 3 && !ui.partyDragX && !ui.partyDragY);
+    shot("lifted");
+    const int far[][2] = {{0, 0}, {w - 1, 0}, {0, h - 1}, {w - 1, h - 1}};
+    for (int i = 0; i < 4; i++) {
+        pd_ui_touch(&ui, far[i][0], far[i][1], true);
+        draw();
+    }
+    shot("off-edge");
+    pd_ui_touch(&ui, 0, 0, false);
+    draw();
+    assert(ui.action == PD_ACTION_NONE && !ui.partyHeld && ui.summarySlot < 0 && ui.partySettle);
+    for (int i = 0; i < 6; i++) draw();
     snap.inBattle = true;
     draw();
     drag(HIT_SLOT, HIT_SLOT + 1, NULL);

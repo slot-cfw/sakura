@@ -811,7 +811,7 @@ struct pd_ui {
     int dexScroll, dexOpen, dexNational;
     bool bagGrid, dexSplit, pageFollow, monPage, boxGrid, boxPlacing, boxListOpen, mapSide, partyCards, partyMoving;
     bool partyDragging;
-    int partyHeld, partyDragTo;
+    int partyHeld, partyDragTo, partyDragX, partyDragY, partyPress, partySettle, partySettleFrom, partySettleTo;
     int monScroll, boxCursor;
     int bagCursor, bagCursorPocket, bagRowCount, dexCursor, dexPaneKey, pageStrip, pageTab;
     int bagSort; // the bag's SORT: DEFAULT, NAME, COUNT

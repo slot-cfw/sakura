@@ -72,7 +72,7 @@ static int sk_status(struct pd_canvas* c, int x, int y, const struct pd_mon* m) 
     return ui_game_tag(NULL, 0, 0, label, 0, 0, 0);
 }
 
-static void sk_card(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_mon* m, int slot, int x, int y,
+static void sk_card(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_mon* m, int x, int y,
                     int w, int h, bool on) {
     const struct sk_size z = sk_size();
     const bool egg = party_egg(ui, m);
@@ -100,7 +100,17 @@ static void sk_card(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game*
         sk_text_right(c, right, by - 18, 16, room, text, ink, shade, 8);
         sk_meter(c, tall ? x + 10 : tx, by, tall ? w - 20 : room, bar, m->hp, m->maxHp, sk_hp_color(m));
     }
-    ui_add_hit(ui, x, y, w, h, HIT_SLOT + slot);
+}
+
+enum { SK_LIFT = 4, SK_SETTLE = 6, SK_GRAB = 8, SK_HOLD = 18 };
+
+static void sk_darken(struct pd_canvas* c, int x, int y, int w, int h, int alpha) {
+    const int part[3][4] = {{x + 2, y, w - 4, h}, {x, y + 2, 2, h - 4}, {x + w - 2, y + 2, 2, h - 4}};
+    for (int i = 0; i < 3; i++) {
+        pd_clip(c, part[i][0], part[i][1], part[i][2], part[i][3]);
+        pd_dim(c, alpha);
+        pd_unclip(c);
+    }
 }
 
 bool ui_party_cards(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s) {
@@ -112,40 +122,75 @@ bool ui_party_cards(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game*
         if (ui->focusId == HIT_SLOT + i && !ui->barFocus) selected = i;
     for (int i = 0; i < s->partyCount; i++)
         if (ui->pressedId == HIT_SLOT + i) selected = i;
+    const bool party = ui->tab == PD_TAB_PARTY, lifted = party && ui->partyDragging && ui->partyHeld;
     int from = -1, to = -1;
-    if (ui->tab == PD_TAB_PARTY && ui->partyMoving) from = ui->switchFrom, to = ui->switchTo;
-    else if (ui->tab == PD_TAB_PARTY && ui->partyHeld) from = ui->partyHeld - 1, to = ui->partyDragging ? ui->partyDragTo : selected;
+    if (party && ui->partyMoving) from = ui->switchFrom, to = ui->switchTo;
+    else if (party && ui->partyHeld && !lifted) from = ui->partyHeld - 1, to = selected;
     if (from >= 0 && to < 0) to = from;
     if (from >= 0) selected = to;
-    for (int i = 0; i < s->partyCount; i++) {
-        const int x = MARGIN + i % 2 * (w + gap), y = CONTENT_Y + i / 2 * (h + gap), mon = i == to ? from : i == from ? to : i;
-        if (mon < 0 || mon >= s->partyCount) continue;
-        sk_card(ui, c, g, &s->party[mon], i, x, y, w, h, i == selected);
-        if (!ui->partyHeld || i != to) continue;
-        sk_ring(c, x, y, w, h);
-        sk_ring(c, x + 2, y + 2, w - 4, h - 4);
-    }
+    if (!party || lifted) ui->partySettle = 0;
+    const int settle = ui->partySettle, home = lifted ? ui->partyHeld - 1 : ui->partySettleFrom, top = lifted ? home : settle ? ui->partySettleTo : -1;
+    if (top >= 0) selected = top;
+    if (top >= 0) sk_darken(c, MARGIN + home % 2 * (w + gap), CONTENT_Y + home / 2 * (h + gap), w, h, 45);
+    for (int pass = 0; pass < 3; pass++)
+        for (int i = 0; i < s->partyCount; i++) {
+            if (pass != (i == top ? 2 : settle && i == home ? 1 : 0)) continue;
+            const int mon = i == to ? from : i == from ? to : i, sx = MARGIN + i % 2 * (w + gap), sy = CONTENT_Y + i / 2 * (h + gap);
+            int x = sx, y = sy;
+            if (mon < 0 || mon >= s->partyCount) continue;
+            if (lifted && i == top) {
+                x += ui->partyDragX;
+                y += ui->partyDragY - SK_LIFT;
+            } else if (settle && pass) {
+                const int other = i == top ? home : top, k = settle * settle, all = SK_SETTLE * SK_SETTLE;
+                const int ox = MARGIN + other % 2 * (w + gap), oy = CONTENT_Y + other / 2 * (h + gap);
+                x += (ox + (i == top ? ui->partyDragX : 0) - sx) * k / all;
+                y += (oy + (i == top ? ui->partyDragY - SK_LIFT : 0) - sy) * k / all;
+            }
+            if (pass == 2) {
+                if (lifted && ui->partyDragTo >= 0 && ui->partyDragTo < s->partyCount && ui->partyDragTo != home) {
+                    const int tx = MARGIN + ui->partyDragTo % 2 * (w + gap), ty = CONTENT_Y + ui->partyDragTo / 2 * (h + gap);
+                    sk_ring(c, tx, ty, w, h);
+                    sk_ring(c, tx + 2, ty + 2, w - 4, h - 4);
+                }
+                sk_darken(c, x + SK_LIFT, y + SK_LIFT + 2, w, h, 110);
+            }
+            sk_card(ui, c, g, &s->party[mon], x, y, w, h, i == selected);
+            ui_add_hit(ui, sx, sy, w, h, HIT_SLOT + i);
+            if (!ui->partyHeld || lifted || i != to) continue;
+            sk_ring(c, x, y, w, h);
+            sk_ring(c, x + 2, y + 2, w - 4, h - 4);
+        }
+    if (settle) ui->partySettle--;
     return true;
 }
 
 bool ui_party_drag(struct pd_ui* ui, int x, int y, int id) {
     const int over = id >= HIT_SLOT && id < HIT_SLOT + PD_PARTY_SIZE ? id - HIT_SLOT : -1;
+    const int dx = x - ui->touchX0, dy = y - ui->touchY0;
     if (!ui->partyDragging) {
         const int from = ui->pressedId - HIT_SLOT;
         if (!ui->partyCards || !ui->summaryCanSwitch || ui->partyMoving || ui->partyHeld || from < 0 || from >= PD_PARTY_SIZE ||
-            (over == from && abs(x - ui->touchX0) < 14 && abs(y - ui->touchY0) < 14)) return false;
+            (over == from && abs(dx) < SK_GRAB && abs(dy) < SK_GRAB && ++ui->partyPress < SK_HOLD)) return false;
         ui->partyDragging = true;
         ui->partyHeld = from + 1;
         ui->pressedId = -1;
     }
     ui->partyDragTo = over;
+    ui->partyDragX = dx;
+    ui->partyDragY = dy;
     return true;
 }
 
 bool ui_party_drop(struct pd_ui* ui) {
+    ui->partyPress = 0;
     if (!ui->partyDragging) return false;
     ui->partyDragging = false;
-    if (ui->partyHeld && ui->partyDragTo >= 0) ui_press(ui, HIT_SLOT + ui->partyDragTo);
+    if (!ui->partyHeld) return true;
+    ui->partySettle = SK_SETTLE;
+    ui->partySettleFrom = ui->partySettleTo = ui->partyHeld - 1;
+    if (ui->partyDragTo >= 0) ui_press(ui, HIT_SLOT + ui->partyDragTo);
+    if (ui->partyMoving) ui->partySettleTo = ui->switchTo;
     ui->partyHeld = 0;
     return true;
 }
