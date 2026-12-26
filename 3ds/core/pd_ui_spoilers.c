@@ -2,9 +2,11 @@
 // check itself.
 #include <stdio.h>
 
+#include "pd_sakura.h"
 #include "pd_ui_internal.h"
 
 void ui_spoil_ask(struct pd_ui* ui, struct pd_canvas* c) {
+    if (sk_spoil_ask(ui, c)) return;
     pd_dim(c, 0xE6);
     ui_add_hit(ui, 0, 0, c->w, c->h, HIT_SCRIM);
     const int x = MARGIN, w = c->w - 2 * MARGIN;

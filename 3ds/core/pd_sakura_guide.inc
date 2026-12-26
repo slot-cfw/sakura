@@ -462,16 +462,18 @@ bool pd_ui_guide_wide_control(struct pd_ui* ui, int dx, int dy, bool accept, boo
 static bool sk_guide_notice(struct pd_ui* ui, struct pd_canvas* c, const char* text) {
     if (!sk_fits(c)) return false;
     const struct sk_size z = sk_size();
-    const int x = MARGIN, w = c->w - 2 * MARGIN, by = c->h - MARGIN - z.strip, y = CONTENT_Y + z.strip + z.gap, bw = (w - z.gap) / 2;
+    const int x = MARGIN, w = c->w - 2 * MARGIN, by = c->h - MARGIN - z.strip, y = CONTENT_Y + z.strip + z.gap;
     pd_fill(c, 0, 0, c->w, c->h, pd_style ? pd_style->well : pd_backdrop_colors[0]);
     ui_add_hit(ui, 0, 0, c->w, c->h, HIT_SCRIM);
     pd_chip_face(c, x, CONTENT_Y, w, z.strip, false);
     sk_text(c, x + 12, CONTENT_Y, z.strip, w - 24, pd_tr("BEFORE YOU READ"), pd_chip_text(false), pd_chip_shadow(false), z.title);
     pd_list_box(c, x, y, w, by - z.gap - y);
-    const int lines = pd_text_wrap(c, x + 14, y + 12, w - 28, 17, 7, text, PD_LABEL, PD_LABEL_SHADOW);
-    pd_text_wrap(c, x + 14, y + 20 + lines * 17, w - 28, 17, 2, pd_tr("HERE and BOSS come straight from the game's own data."), PD_MUTED,
-                 PD_MUTED_SHADOW);
-    sk_chip(ui, c, x, by, bw, z.strip, pd_tr("GO BACK"), !ui->guideNoticeConfirm, false, HIT_NOTICE_BACK);
-    sk_chip(ui, c, x + w - bw, by, bw, z.strip, pd_tr("I UNDERSTAND"), ui->guideNoticeConfirm, false, HIT_NOTICE_OK);
+    const char* const more = pd_tr("HERE and BOSS come straight from the game's own data.");
+    const int lines = sk_wrap_lines(c, w - 28, 7, text), all = lines + (*more ? sk_wrap_lines(c, w - 28, 2, more) + 1 : 0);
+    const int top = y + (by - z.gap - y - all * 17) / 2;
+    pd_text_wrap_centered(c, x + 14, top, w - 28, 17, 7, text, PD_LABEL, PD_LABEL_SHADOW);
+    if (*more) pd_text_wrap_centered(c, x + 14, top + (lines + 1) * 17, w - 28, 17, 2, more, PD_MUTED, PD_MUTED_SHADOW);
+    sk_chip(ui, c, x, by, w, z.strip, pd_tr("OK"), true, false, HIT_NOTICE_OK);
+    ui->guideNoticeConfirm = true;
     return true;
 }

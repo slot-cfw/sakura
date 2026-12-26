@@ -761,6 +761,28 @@ static enum pd_item_outcome gi_give(int item, int slot) {
   return PD_ITEM_GIVEN;
 }
 
+static void gi_take(int slot) {
+  uint8_t who[GI_G2_MON];
+  enum pd_item_outcome r = PD_ITEM_NOT_NOW;
+  if (!gi.two || slot < 0 || snap.inBattle) return;
+  gi_party_read();
+  if (slot >= gi.count || !gi_mon(slot)[1] || gi_mail(gi_mon(slot)[1])) return;
+  const int seen = gi.count, item = gi_mon(slot)[1];
+  memcpy(who, gi_mon(slot), sizeof who);
+  if (gi_begin()) {
+    gi_party_read();
+    if (gi.count != seen || memcmp(who, gi_mon(slot), sizeof who)) r = PD_ITEM_PARTY_CHANGED;
+    else if (!gi_receive(item)) r = PD_ITEM_BAG_FULL;
+    else {
+      gi_put(gi_mon_at(slot) + 1, 0);
+      r = PD_ITEM_TAKEN;
+    }
+  }
+  gi_end(r == PD_ITEM_TAKEN);
+  if (r != PD_ITEM_TAKEN) notice(pd_item_outcome_text(r));
+  snapshot();
+}
+
 static void gi_leave(void) {
   ui.itemPicking = false;
   companion = false;

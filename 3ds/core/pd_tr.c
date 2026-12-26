@@ -98,7 +98,12 @@ const char* pd_tr_in(int lang, const char* en) {
     return e ? e->text[PD_LANG_EN] : en;
 }
 
-const char* pd_tr(const char* en) { return pd_tr_in(current, en); }
+const char* (*pd_tr_words)(const char*);
+
+const char* pd_tr(const char* en) {
+    if (pd_tr_words && en && current == PD_LANG_EN) en = pd_tr_words(en);
+    return pd_tr_in(current, en);
+}
 
 char* pd_trf(char* out, size_t n, const char* en, const char* a0, const char* a1, const char* a2, const char* a3) {
     if (!out || n == 0) return out;

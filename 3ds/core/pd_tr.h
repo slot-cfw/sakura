@@ -47,6 +47,8 @@ void pd_tr_force(int lang);
 
 // [en] in the current language, or [en] itself (before any '|') where there's none. Never NULL for a non-NULL [en].
 const char* pd_tr(const char* en);
+extern const char* (*pd_tr_words)(const char*);
+const char* sk_word(const char* text);
 // [en] in [lang].
 const char* pd_tr_in(int lang, const char* en);
 // pd_tr(en) with {0} ... {3} replaced by the arguments (NULL = an empty string), into [out]. Returns [out].

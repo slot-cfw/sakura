@@ -251,6 +251,16 @@ static bool gp_trade_full(int slot, int partySlot) {
   return true;
 }
 
+static const char *gp_reorder(int from, int to, uint32_t key) {
+  struct gp_box b;
+  if (!gp_load(gp_active(), &b)) return pd_box_outcome_text(PD_BOX_FAILED);
+  if (from < 0 || from >= b.count || to < 0 || to >= b.count || gp_key(gp_rec(&b, from)) != key) return pd_box_outcome_text(PD_BOX_CHANGED);
+  const int count = b.count;
+  if (!gp_shift_box(from, to) || !gp_load(gp_active(), &b) || b.count != count || gp_key(gp_rec(&b, to)) != key)
+    return pd_box_outcome_text(PD_BOX_FAILED);
+  return NULL;
+}
+
 static const char *gp_move(int ask, int slot, uint32_t key, int partySlot, uint32_t partyKey) {
   struct gp_box b;
   const bool in = ask != PD_ACTION_BOX_DEPOSIT, out = ask != PD_ACTION_BOX_WITHDRAW;
@@ -331,7 +341,7 @@ static const char *gp_order(int ask, int box, int slot, uint32_t key, int partyS
   memcpy(gp.undo, cart, GP_SRAM);
   const char *why = pd_box_outcome_text(PD_BOX_NOT_NOW);
   if (gi_begin()) {
-    why = box == current || (gp.one ? gp_open_one(box) : gp_open_two(box)) ? gp_move(ask, slot, key, partySlot, partyKey)
+    why = box == current || (gp.one ? gp_open_one(box) : gp_open_two(box)) ? (ask == PD_ACTION_BOX_ORDER ? gp_reorder(slot, partySlot, key) : gp_move(ask, slot, key, partySlot, partyKey))
                                                                            : pd_box_outcome_text(PD_BOX_FAILED);
   }
   gi_end(!why);

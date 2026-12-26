@@ -12,7 +12,7 @@ static struct pd_config bagPartyCfg;
 static bool bagFieldOk, bagBattleOk;
 static uint32_t bagFreeWindows, bagReshow;
 static const struct pd_config *bagTmCfg;
-static int bagAsk, bagSelect;
+static int bagAsk, bagSelect, bagTakeSlot;
 static struct pd_party_targets bagTargets;
 static struct {
   int stage, item, slot, move, frames, backs, battler;
@@ -204,6 +204,8 @@ static void gb_battle_drop(void) {}
 static bool gb_battle_busy(void) { return false; }
 static bool gb_bag_can_use(int item) { return !item; }
 static bool gb_bag_can_give(int item) { return !item; }
+static bool gb_bag_can_take(int item) { return !item; }
+static bool gb_bag_takes(void) { return false; }
 static void gb_bag_tick(void) {}
 static void gp_setup(const uint8_t *rom, size_t len) { (void)rom; (void)len; }
 static bool gp_on(void) { return false; }
@@ -240,6 +242,8 @@ static bool bag_can_use(int item) {
 
 static bool bag_can_give(int item) { return !snap.inBattle && snap.partyCount > 0 && (pd_items_can_give(item) || bag_mail(item)); }
 
+static bool bag_can_take(int item) { return item > 0 && pd_items_can_take() && !bag_mail(item); }
+
 static void bag_drop(void) {
   gb_battle_drop();
   memset(&bagJob, 0, sizeof bagJob);
@@ -265,11 +269,13 @@ static void bag_setup(const uint8_t *rom, size_t len) {
     host.bagActs = true;
     host.itemCanUse = gb_bag_can_use;
     host.itemCanGive = gb_bag_can_give;
+    host.itemCanTake = gb_bag_takes() ? gb_bag_can_take : NULL;
   }
   if (!bagFieldOk) return;
   host.bagActs = true;
   host.itemCanUse = bag_can_use;
   host.itemCanGive = bag_can_give;
+  host.itemCanTake = bag_can_take;
 }
 
 static bool bag_dry_run(int item, int slot, int move) {
@@ -511,7 +517,7 @@ static void bag_field_pick(bool busy) {
     int steps = 0;
     const enum item_result r = repel_use(core, game.cfg, romData, romLen, item, busy, snap.inBattle, &steps);
     char text[48];
-    snprintf(text, sizeof text, "Used! It lasts %d steps.", steps);
+    snprintf(text, sizeof text, pd_tr("Used! It lasts %d steps."), steps);
     notice(r == ITEM_USED ? text : item_reason(r));
     if (r == ITEM_USED) snapshot();
     return;
@@ -549,6 +555,14 @@ static void bag_field_apply(bool busy) {
   }
 }
 
+static void bag_field_take(bool busy) {
+  int held = 0;
+  if (bagTakeSlot < 0 || bagTakeSlot >= snap.partyCount) return;
+  const enum pd_item_outcome r = pd_items_take(core, game.cfg, bagTakeSlot, snap.party[bagTakeSlot].personality, busy, &held);
+  if (r != PD_ITEM_TAKEN) notice(pd_item_outcome_text(r));
+  snapshot();
+}
+
 static void bag_tick(void) {
   if (gi_on()) {
     gb_bag_tick();
@@ -580,7 +594,8 @@ static void bag_tick(void) {
     const int ask = bagAsk, item = ui.itemId, kind = item > 0 && item < BAG_ITEMS ? bagKinds[item] : 0;
     const bool field = !(fieldFlags & PK_FIELD_BATTLE) && (!wideSupported || pk_wide_scene() == PK_WIDE_SCENE_FIELD);
     bagAsk = 0;
-    if (!snap.inBattle && ask == 1) bag_field_pick(!field);
+    if (ask == 3) bag_field_take(!field || snap.inBattle);
+    else if (!snap.inBattle && ask == 1) bag_field_pick(!field);
     else if (!snap.inBattle) bag_field_apply(!field);
     else if (!bag_order_ready()) notice(pd_item_outcome_text(PD_ITEM_NOT_NOW));
     else if (ask == 2) bag_order(item, ui.itemSlot, ui.itemMove);

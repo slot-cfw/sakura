@@ -50,6 +50,9 @@ static bool gbb_can_use(int item) {
 static bool gb_bag_can_use(int item) { return snap.inBattle ? gbb_can_use(item) : gi_can_use(item); }
 static bool gb_bag_can_give(int item) { return !snap.inBattle && gi_can_give(item); }
 
+static bool gb_bag_can_take(int item) { return item > 0 && !snap.inBattle && !gi_mail(item); }
+static bool gb_bag_takes(void) { return gi.two != NULL; }
+
 static int gbb_tile(int row, int col) {
   return row >= 0 && row < 18 && col >= 0 && col < 20 ? gi8(gi.gb->tileMap + (uint32_t)(row * 20 + col)) : 0;
 }
@@ -277,7 +280,8 @@ static void gb_bag_tick(void) {
   if (!bagAsk) return;
   const int ask = bagAsk;
   bagAsk = 0;
-  if (snap.inBattle) gbb_ask(ask, ui.itemId);
+  if (ask == 3) gi_take(bagTakeSlot);
+  else if (snap.inBattle) gbb_ask(ask, ui.itemId);
   else if (ask == 1) gi_pick(ui.itemId, ui.itemGive);
   else gi_apply(ui.itemId, ui.itemGive, ui.itemSlot, ui.itemMove);
 }

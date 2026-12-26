@@ -204,7 +204,7 @@ void ui_box_message(struct pd_ui* ui, struct pd_canvas* c) {
     if (sk_fits(c)) ui_add_hit(ui, 0, 0, c->w, c->h, HIT_SCRIM);
     int w = c->w - 2 * MARGIN, h = 52, x = MARGIN, y = (c->h - h) / 2 - 16;
     int f = pd_title_box(c, x, y, w, h, PD_TITLE_FILL);
-    pd_text_wrap(c, x + f + 6, y + f + 2, w - 2 * f - 52, pd_lh(15), 3, ui->boxMessage, PD_TITLE_TEXT, PD_TITLE_SHADOW);
+    pd_text_wrap(c, x + f + 6, y + f + 2, w - 2 * f - 52, pd_lh(15), 3, pd_tr(ui->boxMessage), PD_TITLE_TEXT, PD_TITLE_SHADOW);
     ui_button(ui, c, x + w - f - 40, y + (h - 22) / 2, 36, 22, "OK", HIT_BOX_MESSAGE);
 }
 
@@ -226,6 +226,7 @@ void ui_boxes_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g
         const struct pd_mon* m = ui->boxSlot >= 0 ? &b->mons[ui->boxSlot] : NULL;
         snprintf(buf, sizeof(buf), pd_tr(s->partyCount >= PD_PARTY_SIZE ? "Party full: swap %s with which POKéMON?" : "Swap %s with which POKéMON?"),
                  m ? shown_name(m, name, sizeof(name)) : "");
+        if (sk_box_swap_ask(ui, c, buf)) return;
         int y = c->h - barH - (sk_fits(c) ? 0 : 2), w = c->w - 2 * MARGIN;
         int f = pd_title_box(c, MARGIN, y, w, barH, PD_TITLE_FILL);
         const int cw = sk_fits(c) ? 80 : 50, ch = sk_fits(c) ? barH - 2 * f : 20;

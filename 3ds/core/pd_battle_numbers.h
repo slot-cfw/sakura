@@ -25,6 +25,7 @@ struct pd_bn_mon {
     int stats[5], stages[5];
     int moves[4], pp[4];
     int heldItem;
+    uint32_t boosts;
 };
 
 // A backend whose games run later rules (battleGeneration 4 / 5): each move's effect from its own record (dsMoveEffect:

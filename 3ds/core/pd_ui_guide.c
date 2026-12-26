@@ -327,7 +327,7 @@ static void build_here(const struct pd_ui* ui, const struct pd_game* g, const st
 
     if (intro) {
         snprintf(intro->note, sizeof(intro->note), "%s",
-                 entryCount == before ? "Nothing listed for this area." : "Its buildings included. A ball = done.");
+                 pd_tr(entryCount == before ? "Nothing listed for this area." : "Its buildings included. A ball = done."));
     }
 }
 

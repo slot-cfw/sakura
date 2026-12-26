@@ -284,6 +284,8 @@ enum pd_action {
     PD_ACTION_OPEN_HELP,       // HELP: open the manual
     PD_ACTION_ITEM_PICK, // USE / GIVE: who it can go to (ui.itemId, ui.itemGive) is wanted
     PD_ACTION_ITEM_APPLY, // ... and the pick: ui.itemSlot, ui.itemMove
+    PD_ACTION_CLOSE_MENU,
+    PD_ACTION_BOX_ORDER,
     PD_ACTION_ITEM_TAKE, // TAKE from ui.summarySlot's Pokémon
     PD_ACTION_UNDO_SAVE,
     PD_ACTION_UNDO_LOAD,
@@ -389,6 +391,8 @@ struct pd_host_info {
     bool canSwitchParty; // the summary's SWITCH (MonDetailScreen's): the host can trade two party records
     bool (*itemCanUse)(int item);  // Optional: what the bag's USE / GIVE can do with an item
     bool (*itemCanGive)(int item);
+    bool (*itemCanTake)(int item);
+    bool closeChip;
     bool bagActs;
     bool hasStates;     // Optional: the STATES tab's slots below (the 3DS)
     struct pd_state_slot slots[PD_STATE_SLOTS];
@@ -759,6 +763,7 @@ struct pd_ui {
     bool summarySwitching; // SWITCH: the party in the summary's place, the Pokemon tapped trades places with it
     bool summaryCanSwitch; // ... offered (set by the party tab from the host)
     int switchFrom, switchTo; // PD_ACTION_PARTY_SWAP's slots
+    bool summaryTake;
     bool summaryEvolve;       // the summary's EVOLVE (TRADE EVOS): its Pokémon evolves by trading now
     bool summaryHatch;        // the summary's HATCH (QUICK HATCH): its Pokémon is an Egg the host can hatch
     // WILD PIN (the host sets them each frame): whether HERE's wild rows carry a PIN, why they're greyed (an English key,
@@ -790,6 +795,8 @@ struct pd_ui {
     bool boxSwapPick, boxDepositing;
     int boxPlaceAt, boxTargetSlot;
     enum pd_action boxOrder;
+    bool boxAsking, boxAskNo;
+    enum pd_tab boxAskTab;
     char boxMessage[64];
     // A box slot under the stylus that can be dragged to another slot (from / to, -1 = nowhere), and the host's move.
     int boxDragFrom, boxDragTo;

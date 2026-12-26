@@ -34,9 +34,11 @@ bool ui_bag_step(struct pd_ui* ui, int dir);
 bool ui_dex_step(struct pd_ui* ui, int dir);
 bool ui_party_drag(struct pd_ui*, int x, int y, int id);
 bool ui_party_drop(struct pd_ui*);
+bool sk_box_drop(struct pd_ui* ui, int from, int to);
 bool ui_box_step(struct pd_ui* ui, int dir);
 bool ui_party_cards(struct pd_ui*, struct pd_canvas*, const struct pd_game*, const struct pd_snapshot*);
 bool ui_mon_page(struct pd_ui*, struct pd_canvas*, const struct pd_game*, const struct pd_mon*, int prev, int next);
+bool sk_box_answer(struct pd_ui*, int id);
 bool ui_box_place(struct pd_ui*, struct pd_canvas*, const struct pd_game*, const struct pd_mon*);
 void ui_mon_page_open(struct pd_ui*, int page);
 bool ui_mon_step(struct pd_ui*, int dir);
@@ -56,6 +58,7 @@ enum {
     HIT_MORE_TAB_BAR = 112, // MORE's TAB BAR button
     HIT_SLOT = 200,        // + party slot
     HIT_SUMMARY_MON = 210, // + party slot: the summary's column
+    HIT_CLOSE_MENU = 222,
     HIT_SUMMARY_TAKE = 221,
     HIT_BACK = 300,
     HIT_SUMMARY_STATS = 301,

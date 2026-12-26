@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "pd_save.h"
 #include "pd_tables.h"
 #include "pd_tr.h"
 
@@ -38,6 +39,7 @@ void pd_bn_from_battler(const struct pd_game* g, struct pd_bn_mon* out, const st
         out->stages[i] = b->hasFacts ? b->stages[i + 1] : 0;
     }
     out->heldItem = b->heldItem;
+    out->boosts = b->boosts;
     for (int i = 0; i < 4; i++) {
         out->moves[i] = b->moves[i];
         out->pp[i] = b->pp[i];
@@ -56,6 +58,7 @@ bool pd_bn_from_party(const struct pd_game* g, struct pd_bn_mon* out, const stru
     out->status = status_of(m->status);
     out->hasStats = true;
     out->heldItem = m->heldItem;
+    out->boosts = m->boosts;
     for (int i = 0; i < 5; i++) out->stats[i] = m->stats.values[i + 1];
     for (int i = 0; i < 4; i++) {
         out->moves[i] = m->moves[i];
@@ -188,7 +191,9 @@ static struct pd_bn_effect ds_effect(int number, int hits, int drain) {
     return fx;
 }
 
+static struct pd_bn_effect sk_gb_effect(const struct pd_game* g, int move);
 struct pd_bn_effect pd_bn_effect_of(const struct pd_game* g, int move) {
+    if (g && g->cfg && g->cfg->gb) return sk_gb_effect(g, move);
     int number, hits, drain;
     if (pd_bn_rules && pd_bn_rules->effect) {
         if (pd_bn_rules->effect(move, &number, &hits, &drain)) return ds_effect(number, hits, drain);
@@ -286,10 +291,13 @@ static int chart_pct(const struct pd_game* g, int move, const struct pd_bn_mon* 
 
 struct use { long min, max; bool ok; };
 
+#include "pd_sakura_gb_damage.inc"
+
 static struct use fixed_damage(const struct pd_game* g, const struct pd_bn_mon* att, const struct pd_bn_mon* def, int move,
                                const struct pd_bn_effect* fx) {
     struct use u = { 0, 0, true };
-    if (chart_pct(g, move, def) == 0) return u;
+    if (chart_pct(g, move, def) == 0 && !(sk_gb(g) && g->cfg->gb->gen == 1)) return u;
+    if (sk_gb(g)) return sk_gb_fixed(att, fx, u, def->hp);
     long level = att->level, hp = def->hp;
     switch (fx->fixed) {
     case PD_BN_FIX_AMOUNT: u.min = u.max = fx->amount; break;
@@ -313,6 +321,7 @@ static long hit(int level, int power, long atk, long dfn, bool stab, int pct, in
 
 static struct use formula_damage(const struct pd_game* g, const struct pd_bn_mon* att, const struct pd_bn_mon* def, int move,
                                  const struct pd_bn_effect* fx, int use) {
+    if (sk_gb(g)) return sk_gb_formula(g, att, def, move, fx, use);
     struct use none = { 0, 0, false };
     int power = pd_move_power(g, move);
     bool ruled = fx->power == PD_BN_POW_FLAIL || fx->power == PD_BN_POW_MAGNITUDE || fx->power == PD_BN_POW_GYRO_BALL ||
@@ -387,10 +396,10 @@ bool pd_bn_damage(const struct pd_game* g, const struct pd_bn_mon* att, const st
     if (move <= 0 || def->maxHp <= 0 || att->level < 1 || att->level > 100) return false;
     const struct pd_bn_effect fx = pd_bn_effect_of(g, move);
     out->fx = fx;
-    if (fx.unknownDamage) return false;
+    if (fx.unknownDamage || (sk_gb(g) && !pd_gb_plain_moves(g))) return false;
     if (fx.ohko) {
         // The whole HP left, or nothing when the user is the lower level (or the type can't touch it).
-        if (att->level < def->level || chart_pct(g, move, def) == 0) return true;
+        if ((sk_gb(g) && g->cfg->gb->gen == 1 ? att->stats[2] < def->stats[2] : att->level < def->level) || chart_pct(g, move, def) == 0) return true;
         out->minPct = out->maxPct = 100;
         out->mayKnockOut = def->hp > 0;
         out->hitsMin = 1;

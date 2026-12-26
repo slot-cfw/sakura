@@ -1563,6 +1563,14 @@ void pk_wide_gb_reset(void) {
     for (int i = 0; i < GB_GRIDS; i++) gbGrids[i].ok = false;
 }
 
+static bool gbBoxOpen(void) {
+    if (gbGen != 2 || !gbCfg[GB_LY_OVERRIDES] || gbCfg[GB_LY_OVERRIDES] != gbCfg[GB_OVERWORLD]) return false;
+    for (int j = 0; j < 18; j++)
+        for (int i = 0; i < 19; i++)
+            if ((gbScreen[j][i] == GB_START_TILE_L || gbScreen[j][i] == GB_START_TILE_L + 4) && gbScreen[j][i + 1] == GB_START_TILE_L + 1) return true;
+    return false;
+}
+
 int pk_wide_gb_scene(void) { return gbLastScene; }
 int pk_wide_gb_in_battle(void) { return gbLastBattle; }
 int pk_wide_gb_in_menu(void) { return gbLastMenu; }
@@ -4076,7 +4084,7 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
     gbLastScene = fade ? PK_WIDE_SCENE_FADE
                 : battle ? (valid ? PK_WIDE_SCENE_BATTLE_START : PK_WIDE_SCENE_OFF)
                 : !valid ? PK_WIDE_SCENE_MENU
-                : match->text ? PK_WIDE_SCENE_TEXT : PK_WIDE_SCENE_FIELD;
+                : match->text || gbBoxOpen() ? PK_WIDE_SCENE_TEXT : PK_WIDE_SCENE_FIELD;
     gbLastClose = gbLastScene != PK_WIDE_SCENE_FIELD;
 
     if (valid) {

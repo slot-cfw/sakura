@@ -207,6 +207,8 @@ struct pd_gb_polished_learn {
     uint32_t base, learnPointers, learnData;
 };
 struct pd_level_move;
+bool pd_gb_plain_moves(const struct pd_game* g);
+int pd_gb_base_speed(const struct pd_game* g, int species);
 int pd_polished_level_moves(const struct pd_game*, int, struct pd_level_move*, int capacity);
 int pd_polished_growth(const struct pd_game*, int species); // normalized to the shared EXP table
 

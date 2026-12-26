@@ -1,4 +1,6 @@
 #include "../core/pd_area_map.h"
+#include "../core/pd_battle_numbers.h"
+#include "../core/pd_game.h"
 #include "../core/pd_binput.h"
 #include "../core/pd_boxes.h"
 #include "../core/pd_dex.h"
@@ -848,6 +850,7 @@ static void test_more(int w, int h, bool dark) {
     ui.overlay = PD_OVERLAY_NONE;
     draw();
     assert(hit(HIT_MORE));
+    for (int i = 0; i < 4; i++) assert(ui_tab_available(&ui, &game, EXTRA[i]) == (EXTRA[i] != PD_TAB_CARD));
     ui.action = PD_ACTION_NONE;
     ui.tab = PD_TAB_SETTINGS;
     ui_press(&ui, HIT_SETTING + SETTING_EXTRA_TOOLS);
@@ -1235,6 +1238,114 @@ static void test_doubles(int w, int h, bool dark) {
     shot("double-switch");
 }
 
+static struct pd_bn_mon gb_mon(int species, int level, int type, int stat) {
+    struct pd_bn_mon m = { .species = species, .level = level, .hp = 100, .maxHp = 100, .type1 = type, .type2 = type, .hasStats = true };
+    for (int i = 0; i < 5; i++) m.stats[i] = stat;
+    return m;
+}
+
+static void test_gb_damage(void) {
+    struct pd_game crystal, red, prism;
+    struct pd_bn_range r;
+    assert(pd_game_gb_named(&crystal, "f4cd194bdee0d04ca4eac29e09b8e4e9d818c133") && pd_game_gb_named(&red, "ea9bcae617fdf159b045185467ae58b2e4a48b9a") && pd_game_gb_named(&prism, "752076692ae3387cf426ce5f51a98c6b60e8df6a"));
+    struct pd_bn_mon ground = gb_mon(232, 50, 4, 100), normal = gb_mon(20, 50, 0, 100), flying = gb_mon(21, 50, 2, 100);
+    assert(pd_bn_damage(&crystal, &ground, &normal, 89, &r) && r.minPct == 58 && r.maxPct == 69);
+    assert(pd_bn_damage(&red, &ground, &normal, 89, &r) && r.minPct == 58 && r.maxPct == 69);
+    assert(pd_bn_damage(&crystal, &ground, &flying, 89, &r) && !r.maxPct);
+    ground.boosts = 1u << 4;
+    assert(pd_bn_damage(&crystal, &ground, &normal, 89, &r) && r.minPct == 64 && r.maxPct == 76);
+    assert(pd_bn_damage(&crystal, &normal, &ground, 69, &r) && r.minPct == 50 && r.maxPct == 50);
+    assert(!pd_bn_damage(&prism, &ground, &normal, 89, &r));
+}
+
+static void sk_ask_again(struct pd_hit a, struct pd_hit b) {
+    ui.action = PD_ACTION_NONE;
+    pd_ui_touch(&ui, a.x + 5, a.y + 5, true);
+    pd_ui_touch(&ui, b.x + 5, b.y + 5, true);
+    draw();
+    pd_ui_touch(&ui, b.x + 5, b.y + 5, false);
+    assert(ui.boxAsking);
+    draw();
+}
+
+static void test_words(void) {
+    start(480, 320, PD_TAB_PARTY, true);
+    assert(!strcmp(pd_tr("The bag is full."), "No room in your bag."));
+    assert(!strcmp(pd_tr("Some want something done first."), "Some won't show up until later."));
+    assert(!strcmp(pd_tr("WITHDRAW"), "WITHDRAW") && !*pd_tr("has loaded a save."));
+    pd_tr_force(PD_LANG_FR);
+    assert(!strcmp(pd_tr("Changing box saves your game."), "Changer de boîte sauvegarde la partie."));
+    assert(strcmp(pd_tr("You can't use that now."), "This isn't the time to use that."));
+    pd_tr_force(-1);
+    pd_tr_apply(PD_LANG_EN, 0);
+}
+
+static void test_empty(int w, int h) {
+    start(w, h, PD_TAB_BOXES, true);
+    const struct pd_boxes* const had = ui.boxes;
+    ui.boxes = NULL;
+    draw();
+    shot("empty");
+    assert(!hit(HIT_BOX_NAME));
+    ui.boxes = had;
+}
+
+static void test_box_order(void) {
+    start(480, 320, PD_TAB_BOXES, true);
+    const struct pd_boxes was = boxes;
+    boxes.list = true;
+    boxes.slots = 20;
+    boxes.saves = true;
+    boxes.current = boxes.shown = 0;
+    memset(boxes.has, 0, sizeof boxes.has);
+    for (int i = 0; i < 6; i++) boxes.has[i] = true, boxes.mons[i] = was.mons[0];
+    boxes.count[0] = 6;
+    ui.boxMoves = true;
+    draw();
+    for (int other = 0; other < 2; other++) {
+        boxes.current = other;
+        const struct pd_hit a = *hit(HIT_BOX_SLOT), b = *hit(HIT_BOX_SLOT + 12);
+        pd_ui_touch(&ui, a.x + 5, a.y + 5, true);
+        pd_ui_touch(&ui, b.x + 5, b.y + 5, true);
+        draw();
+        shot("boxes-order");
+        pd_ui_touch(&ui, b.x + 5, b.y + 5, false);
+        assert(ui.boxSlot == 0 && ui.boxTargetSlot == 5);
+        if (!other) assert(ui.action == PD_ACTION_BOX_ORDER);
+        else {
+            assert(ui.action == PD_ACTION_NONE && ui.overlay == PD_OVERLAY_NONE && ui.boxAsking);
+            draw();
+            shot("confirm");
+            assert(hit(HIT_YES)->h >= 34 && hit(HIT_NO)->h >= 34);
+            tap(HIT_NO);
+            assert(ui.action == PD_ACTION_NONE && !ui.boxAsking);
+            sk_ask_again(a, b);
+            assert(pd_ui_back(&ui) && !ui.boxAsking && ui.action == PD_ACTION_NONE);
+            sk_ask_again(a, b);
+            tap(HIT_BOX_SLOT + 3);
+            assert(!ui.boxAsking && ui.action == PD_ACTION_NONE);
+            sk_ask_again(a, b);
+            assert(box(-1, 0, false, false) && ui.boxAskNo && box(1, 0, false, false) && !ui.boxAskNo);
+            assert(box(0, 0, true, false));
+            assert(ui.action == PD_ACTION_BOX_ORDER);
+        }
+        ui.action = PD_ACTION_NONE;
+        draw();
+    }
+    boxes = was;
+}
+
+static void test_close(void) {
+    start(480, 320, PD_TAB_PARTY, true);
+    assert(!hit(HIT_CLOSE_MENU));
+    host.closeChip = true;
+    draw();
+    tap(HIT_CLOSE_MENU);
+    assert(ui.action == PD_ACTION_CLOSE_MENU);
+    ui.action = PD_ACTION_NONE;
+    host.closeChip = false;
+}
+
 static void test_top_tabs(void) {
     start(480, 320, PD_TAB_BAG, false);
     assert(top(1) && ui.bagPocket == 2 && top(-1) && ui.bagPocket == 1 && !ui.pageStrip);
@@ -1461,6 +1572,12 @@ int main(int argc, char** argv) {
         }
         test_languages(w, h);
     }
+    test_gb_damage();
+    test_words();
+    test_empty(480, 320);
+    test_empty(341, 256);
+    test_box_order();
+    test_close();
     test_top_tabs();
     test_upstream_kept();
     puts("sakura screens ok");

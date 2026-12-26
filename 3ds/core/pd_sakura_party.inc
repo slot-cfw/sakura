@@ -3,7 +3,7 @@ enum { SK_MOVES, SK_STATS, SK_LEARN, SK_INFO };
 
 static struct {
     int pages[SK_MON_PAGES], pageCount, actions[SK_MON_ACTIONS], actionCount, moves, rows, prev, next;
-    bool scrolls;
+    bool scrolls, take;
 } skMon;
 
 static const uint32_t* sk_mon_picture(const struct pd_game* g, const struct pd_mon* m) {
@@ -249,7 +249,8 @@ static void sk_mon_head(struct pd_ui* ui, struct pd_canvas* c, const struct pd_g
 
 static bool sk_mon_exp(const struct pd_game* g, const struct pd_mon* m, struct pd_exp* exp) {
     if (!m->hasExperience) return false;
-    if (g->cfg->gb) return pd_exp_progress(pd_polished_growth(g, m->species), m->level, m->experience, 100, exp);
+    if (g->cfg->gb && pd_polished_growth(g, m->species) >= 0) return pd_exp_progress(pd_polished_growth(g, m->species), m->level, m->experience, 100, exp);
+    if (g->cfg->gb) return pd_retail_exp_progress(m->species, m->level, m->experience, 100, exp);
     if (!g->hackMaps && pd_retail_exp_progress(m->species, m->level, m->experience, 100, exp)) return true;
     const int rate = pd_growth_rate(g, m->species);
     if (rate < 0 || m->level < 1 || m->level > 100) return false;
@@ -293,8 +294,9 @@ static void sk_mon_facts(struct pd_ui* ui, struct pd_canvas* c, const struct pd_
     if (ty + 23 > bottom || !sk_mon_exp(g, m, &exp)) return;
     if (m->level >= 100) snprintf(text, sizeof text, "%s", pd_tr("MAX"));
     else snprintf(text, sizeof text, pd_tr("NEXT %lu"), (unsigned long) exp.toNext);
-    sk_text(c, x, ty, 16, 30, pd_tr("EXP"), PD_LABEL, PD_LABEL_SHADOW, 8);
-    sk_text_right(c, x + room, ty, 16, room - 30, text, PD_VALUE, PD_VALUE_SHADOW, 8);
+    const int named = pd_text_sized_width(pd_tr("EXP"), 8, 8) + 6, fits = pd_text_sized_width(text, 8, 8) + named <= room;
+    if (fits) sk_text(c, x, ty, 16, named, pd_tr("EXP"), PD_LABEL, PD_LABEL_SHADOW, 8);
+    sk_text_right(c, x + room, ty, 16, fits ? room - named : room, text, PD_VALUE, PD_VALUE_SHADOW, 8);
     sk_meter(c, x, ty + 17, room, 6, m->level >= 100 ? 100 : exp.filled, 100, EXP_BLUE);
 }
 
@@ -461,6 +463,99 @@ static void sk_mon_learn(struct pd_ui* ui, struct pd_canvas* c, const struct pd_
     ui_list_rail(ui, c, x + w, y, h, ui->monScroll, total);
 }
 
+struct sk_match_up {
+    const char* label;
+    int type[32], count, lines;
+};
+
+static int sk_badges(struct pd_canvas* c, const struct pd_game* g, const struct sk_match_up* up, int x, int y, int w) {
+    int at = x, lines = 1;
+    for (int i = 0; i < up->count; i++) {
+        const int bw = ui_type_badge_for(NULL, 0, 0, g, up->type[i]);
+        if (at > x && at + bw > x + w) at = x, lines++;
+        if (c) ui_type_badge_for(c, at, y + (lines - 1) * 16, g, up->type[i]);
+        at += bw + 4;
+    }
+    return lines;
+}
+
+static void sk_mon_info(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_mon* m, int x, int y, int w, int h) {
+    static const char* const HEADS[3] = { "WEAK TO", "RESISTS", "IMMUNE" };
+    const struct sk_size z = sk_size();
+    const int left = x + 12, right = x + w - 12, itemH = z.strip - 8;
+    struct sk_match_up ups[3];
+    struct pd_exp exp;
+    char text[40];
+    const bool hasExp = sk_mon_exp(g, m, &exp);
+    int label = m->hasHeldItem ? pd_text_sized_width(pd_tr("HELD ITEM"), 8, 8) : 0, t1, t2;
+    pd_species_type_pair(g, m->species, &t1, &t2);
+    for (int k = 0; k < 3; k++) {
+        ups[k].label = pd_tr(HEADS[k]);
+        ups[k].count = 0;
+        const int lw = pd_text_sized_width(ups[k].label, 8, 8);
+        if (lw > label) label = lw;
+        for (int t = 0; t < 32; t++) {
+            const char* const name = pd_type_name(g, t);
+            const int pct = pd_type_multiplier_pct(g, t, t1, t2);
+            if (!*name || *name == '?' || !strcasecmp(name, "MYSTERY")) continue;
+            if (k == 0 ? pct > 100 : k == 1 ? pct > 0 && pct < 100 : !pct) ups[k].type[ups[k].count++] = t;
+        }
+    }
+    const bool slim = w < 260;
+    if (label > w * 2 / 5) label = w * 2 / 5;
+    const int vx = left + label + 12, vw = right - vx;
+    int total = hasExp ? 16 : 0, blocks = hasExp;
+    for (int k = 0; k < 3; k++) {
+        if (!ups[k].count) continue;
+        ups[k].lines = sk_badges(NULL, g, &ups[k], vx, 0, vw);
+        total += ups[k].lines * 16;
+        blocks++;
+    }
+    const char* const desc = m->hasHeldItem && m->heldItem ? pd_item_description(g, m->heldItem) : "";
+    int words = *desc ? sk_wrap_lines(c, slim ? right - left : vw, 3, desc) : 0;
+    if (m->hasHeldItem) total += itemH, blocks++;
+    while (words && total + words * 16 + (blocks + 1) * 7 > h) words--;
+    total += words * 16;
+    int gap = blocks ? (h - total) / (blocks + 1) : 0;
+    if (gap > 18) gap = 18;
+    if (gap < 3) gap = 3;
+    int at = y + gap;
+    if (hasExp) {
+        snprintf(text, sizeof text, "%lu", (unsigned long) m->experience);
+        sk_text(c, left, at, 16, label, pd_tr("EXP"), PD_MUTED, PD_MUTED_SHADOW, 8);
+        sk_text(c, vx, at, 16, vw, text, PD_LABEL, PD_LABEL_SHADOW, 8);
+        at += 16 + gap;
+    }
+    if (m->hasHeldItem) {
+        const char* name = m->heldItem ? pd_item_name(g, m->heldItem) : pd_tr("NONE");
+        const bool bare = slim && m->heldItem;
+        const int nx = bare ? left : vx;
+        int room = right - nx;
+        if (!*name) name = pd_tr("UNKNOWN ITEM");
+        if (blocks > 1 && hasExp) pd_fill(c, x + 4, at - gap / 2 - 1, w - 8, 1, PD_DIVIDER);
+        if (!bare) sk_text(c, left, at, itemH, label, pd_tr("HELD ITEM"), PD_MUTED, PD_MUTED_SHADOW, 8);
+        if (skMon.take) {
+            const char* const word = pd_tr("TAKE");
+            const int bw = pd_text_sized_width(word, z.num, 8) + 24;
+            sk_chip(ui, c, right - bw, at, bw, itemH, word, !ui->barFocus && !ui->pageStrip, false, HIT_SUMMARY_TAKE);
+            room -= bw + 8;
+        }
+        sk_text(c, nx, at, itemH, room, name, m->heldItem ? PD_LABEL : PD_MUTED, m->heldItem ? PD_LABEL_SHADOW : PD_MUTED_SHADOW, z.num);
+        at += itemH;
+        if (words) at += pd_text_wrap(c, nx, at, right - nx, 16, words, desc, PD_LABEL, PD_LABEL_SHADOW) * 16;
+        at += gap;
+    }
+    for (int k = 0, first = 1; k < 3; k++) {
+        if (!ups[k].count) continue;
+        if (first && (hasExp || m->hasHeldItem)) pd_fill(c, x + 4, at - gap / 2 - 1, w - 8, 1, PD_DIVIDER);
+        first = 0;
+        if (at + 14 > y + h) break;
+        sk_text(c, left, at - 2, 16, label, ups[k].label, PD_MUTED, PD_MUTED_SHADOW, 8);
+        sk_badges(c, g, &ups[k], vx, at, vw);
+        at += ups[k].lines * 16 + gap;
+    }
+}
+
 bool ui_mon_page(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_mon* m, int prev, int next) {
     static const char* const NAMES[SK_MON_PAGES] = { "MOVES", "STATS", "LEARN", "INFO" };
     if (!sk_fits(c) || ui->partySource || ui->centerOffer) return false;
@@ -472,6 +567,7 @@ bool ui_mon_page(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
     sk_enter_page(ui, 1);
     skMon.prev = prev;
     skMon.next = next;
+    skMon.take = !box && !egg && ui->summaryTake && m->heldItem;
     skMon.pageCount = skMon.actionCount = skMon.moves = skMon.rows = 0;
     while (skMon.moves < PD_NUM_MOVES && m->moves[skMon.moves]) skMon.moves++;
     if (!egg) sk_learnset(g, m->species, &learn);
@@ -512,7 +608,7 @@ bool ui_mon_page(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
     if (egg) pd_text_wrap(c, ix + 10, iy + 8, iw - 20, 16, 3, pd_tr("It will hatch in time."), PD_MUTED, PD_MUTED_SHADOW);
     else if (page == SK_STATS) sk_mon_stats(c, g, m, ix, iy, iw, ih);
     else if (page == SK_LEARN) sk_mon_learn(ui, c, g, m, ix, iy, iw, ih);
-    else if (page == SK_INFO) summary_info(c, g, m, ix + 8, iy + 5, iw - 16, iy + ih - 2, true);
+    else if (page == SK_INFO) sk_mon_info(ui, c, g, m, ix, iy, iw, ih);
     else if (ui->summaryMove >= 0) {
         sk_mon_move(c, g, m, ui->summaryMove, ix + 8, iy + 5, iw - 16, iy + ih - 2);
         ui_add_hit(ui, ix, iy, iw, ih, HIT_SUMMARY_LIST);
@@ -558,7 +654,8 @@ bool pd_ui_mon_control(struct pd_ui* ui, int dx, int dy, bool accept) {
     }
     const int page = sk_mon_page(ui);
     const bool list = skMon.pageCount && (page == SK_LEARN || (page == SK_MOVES && ui->summaryMove < 0 && skMon.moves));
-    if (accept && list && page == SK_MOVES) ui_press(ui, HIT_SUMMARY_MOVE + ui->summaryMoveRow);
+    if (accept && page == SK_INFO && skMon.take) ui_press(ui, HIT_SUMMARY_TAKE);
+    else if (accept && list && page == SK_MOVES) ui_press(ui, HIT_SUMMARY_MOVE + ui->summaryMoveRow);
     else if (accept && ui->summaryMove >= 0) ui->summaryMove = -1;
     if (!dy) return true;
     if (!list) {

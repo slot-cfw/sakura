@@ -313,9 +313,11 @@ RETRO_API bool retro_serialize(void *data, size_t size);
 RETRO_API bool retro_unserialize(const void *data, size_t size);
 RETRO_API void retro_get_system_av_info(struct retro_system_av_info *info);
 static bool noticeCorner; // the notice up is the small one at the top right (uncaught_tick)
+static struct pd_host_info host;
 static void notice(const char *s) {
   noticeCorner = false;
-  snprintf(message, sizeof message, "%s", s);
+  pd_tr_words = ui_sakura(&host) ? sk_word : NULL;
+  snprintf(message, sizeof message, "%s", pd_tr(s));
   messageFrames = 90;
   fprintf(stderr, "pokedaisy: %s\n", s);
 }
@@ -2255,7 +2257,7 @@ static void auto_refill_tick(void) {
   refillKind = item;
   refillPrevSteps = steps + added;
   char msg[64];
-  snprintf(msg, sizeof msg, "AUTO REFILL: another Repel goes on (+%d steps)", added);
+  snprintf(msg, sizeof msg, pd_tr("AUTO REFILL: another Repel goes on (+%d steps)"), added);
   notice(msg);
 }
 
@@ -4177,9 +4179,9 @@ static void pick_tick(void) {
     pick_use(k);
     char line[160];
     if (v.fits[v.sure].moved) // a version it doesn't know: what's tied to the known one stays off (pd_engine_sites_move)
-      snprintf(line, sizeof line, "Read as %s, a new version: party, bag and map", k->title);
+      snprintf(line, sizeof line, pd_tr("Read as %s, a new version: party, bag and map"), k->title);
     else
-      snprintf(line, sizeof line, "Read as %s: FLY, USE and the battle buttons at the next start", k->title);
+      snprintf(line, sizeof line, pd_tr("Read as %s: FLY, USE and the battle buttons at the next start"), k->title);
     notice(line);
     fprintf(stderr, "pokedaisy: best effort: read as %s%s\n", k->title, v.fits[v.sure].moved ? " (moved)" : "");
   } else if (v.guess >= 0 && !game.picked && !game.cfg && !pickDeclined && !pickGuessGone) {
@@ -4190,7 +4192,7 @@ static void pick_tick(void) {
     pickGuessAt = frames;
     if (pickGuess) {
       char line[160];
-      snprintf(line, sizeof line, "Read as %s for now: checked once you have a party", k->title);
+      snprintf(line, sizeof line, pd_tr("Read as %s for now: checked once you have a party"), k->title);
       notice(line);
       fprintf(stderr, "pokedaisy: best effort: guess %s%s\n", k->id, v.fits[v.guess].moved ? " (moved)" : "");
     }
@@ -6602,6 +6604,7 @@ RETRO_API void retro_run(void) {
   dual.set_single = dual.set_swap = -1;
   const bool wasDualOn = dualOn;
   dualOn = realEnv && realEnv(PD_ENV_DUAL_SCREEN, &dual) && dual.enabled;
+  host.closeChip = !dualOn;
   hudState.noCompanion = dualOn;
   if (dualOn) {
     int dw = 320, dh = 240;
@@ -7179,6 +7182,7 @@ RETRO_API void retro_run(void) {
     case PD_ACTION_BOX_WITHDRAW:
     case PD_ACTION_BOX_SWAP:
     case PD_ACTION_BOX_DEPOSIT:
+    case PD_ACTION_BOX_ORDER:
       // The PC's move runs below, between two frames the game's code can be called in.
       boxAsk = uiAction;
       break;
@@ -7206,6 +7210,13 @@ RETRO_API void retro_run(void) {
           notice(why ? why : "No party member can use a Potion");
       } else
         bagAsk = 1;
+      break;
+    case PD_ACTION_CLOSE_MENU:
+      companion = false;
+      break;
+    case PD_ACTION_ITEM_TAKE:
+      bagAsk = 3;
+      bagTakeSlot = ui.summarySlot;
       break;
     case PD_ACTION_ITEM_APPLY:
       if (polishedActions && !pd_field_input_reason(game.sha1, pd_lr_read_memory, core) &&
@@ -7704,7 +7715,8 @@ RETRO_API void retro_run(void) {
     if (gp_on()) {
       const bool deposit = ask == PD_ACTION_BOX_DEPOSIT;
       why = snap.inBattle ? pd_box_outcome_text(PD_BOX_NOT_NOW)
-                          : gp_order(ask, deposit ? ui.boxTarget : boxes.shown, ui.boxSlot, boxMon ? boxMon->personality : 0, ui.boxPartySlot,
+                          : gp_order(ask, deposit ? ui.boxTarget : boxes.shown, ui.boxSlot, boxMon ? boxMon->personality : 0,
+                                     ask == PD_ACTION_BOX_ORDER ? ui.boxTargetSlot : ui.boxPartySlot,
                                      partyMon ? partyMon->personality : 0);
       r = why ? PD_BOX_FAILED : PD_BOX_DONE;
     } else if (ask == PD_ACTION_BOX_WITHDRAW && boxMon)
@@ -7726,6 +7738,8 @@ RETRO_API void retro_run(void) {
                where);
     else
       snprintf(ui.boxMessage, sizeof ui.boxMessage, "%s was stored in %s. Save in the game to keep it.", partyName, where);
+    if (r == PD_BOX_DONE && ask == PD_ACTION_BOX_ORDER)
+      ui.boxCursor = ui.boxTargetSlot;
     if (r == PD_BOX_DONE)
       ui.boxSummary = ui.boxSlot = ui.summarySlot = -1;
     boxes_read(&boxes, ui.boxShown);
@@ -7755,7 +7769,7 @@ RETRO_API void retro_run(void) {
     enum item_result r = repel_use(core, game.cfg, romData, romLen, jobItem, flyBusy, flyBattle, &steps);
     if (r == ITEM_USED) {
       char msg[48];
-      snprintf(msg, sizeof msg, "Used! It lasts %d steps.", steps);
+      snprintf(msg, sizeof msg, pd_tr("Used! It lasts %d steps."), steps);
       notice(msg);
     } else
       notice(item_reason(r));

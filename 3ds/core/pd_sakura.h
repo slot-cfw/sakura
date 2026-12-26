@@ -88,7 +88,15 @@ static inline void sk_strip(struct pd_ui* ui, struct pd_canvas* c, int x, int y,
     }
 }
 
+static inline bool sk_dark(void) {
+    const uint32_t v = pd_style ? pd_style->well : PD_LIST_FILL;
+    return (v >> 16 & 255) * 3 + (v >> 8 & 255) * 6 + (v & 255) < 1000;
+}
+
+const uint32_t* sk_lit(const uint32_t* px, int from);
+
 static inline void sk_picture(struct pd_canvas* c, int x, int y, int size, const uint32_t* px, int from) {
+    px = sk_lit(px, from);
     for (int j = 0; px && j < size; j++)
         for (int i = 0; i < size; i++) {
             const uint32_t v = px[j * from / size * from + i * from / size];
@@ -96,6 +104,13 @@ static inline void sk_picture(struct pd_canvas* c, int x, int y, int size, const
             pd_put(c, x + i, y + j, v);
         }
 }
+
+extern const struct pd_mono SK_ICON_CLOSE;
+bool sk_spoil_ask(struct pd_ui* ui, struct pd_canvas* c);
+bool sk_confirm(struct pd_ui* ui, struct pd_canvas* c, const char* title, const char* text, const char* yes);
+bool sk_wrong_game(struct pd_ui* ui, struct pd_canvas* c, const char* text);
+bool sk_notice(struct pd_canvas* c, const char* title, const char* line1, const char* line2);
+bool sk_game_picker(struct pd_ui* ui, struct pd_canvas* c, const struct pd_host_info* host, const char* text, int n, bool overlay);
 
 struct sk_ink {
     uint32_t text, shadow, value, valueShadow, muted, mutedShadow;

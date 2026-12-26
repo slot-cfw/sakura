@@ -44,6 +44,7 @@ struct pd_mon {
     bool hasFriendship;
     int friendship;
     struct pd_mon_stats stats; // optional: valid only for verified decoders
+    uint32_t boosts;
     bool egg;         // shown as PD_SPECIES_EGG; the box's isEgg flag
 };
 
@@ -58,6 +59,7 @@ struct pd_battle_mon {
     // layout maps them (hasFacts: the ability too, and statStages - HP, Atk, Def, Speed, Sp. Atk, Sp. Def, accuracy,
     // evasion, 6 = unchanged).
     int heldItem, stats[5];
+    uint32_t boosts;
     int ability;
     int ivs[6]; // HP, Atk, Def, Speed, Sp. Atk, Sp. Def, where the enemy party's decoder has them
     bool hasIvs;

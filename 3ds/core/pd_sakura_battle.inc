@@ -410,6 +410,95 @@ static int sk_chart_lines(struct pd_canvas* c, const struct sk_chart* t, int x, 
     return lines ? lines : 1;
 }
 
+struct sk_facts {
+    const struct pd_battle_mon* out;
+    const struct pd_mon* party;
+    const struct mon_view* foe;
+    const struct pd_battle_mon* you;
+    bool one, two;
+    int level;
+};
+
+static int sk_fact(struct pd_canvas* c, int x, int y, int w, const char* label, const char* value) {
+    const int lw = pd_text_sized_width(pd_tr(label), 8, 8);
+    sk_text(c, x, y, 16, w, pd_tr(label), PD_MUTED, PD_MUTED_SHADOW, 8);
+    sk_text(c, x + lw + 6, y, 16, w - lw - 6, value, PD_LABEL, PD_LABEL_SHADOW, 8);
+    return 16;
+}
+
+static int sk_fact_stats(struct pd_canvas* c, const struct sk_facts* f, int x, int y, int w) {
+    static const int ORDER[5] = { 0, 1, 3, 4, 2 }, ORDER1[4] = { 0, 1, 3, 2 };
+    static const char* const LABELS[5] = { "ATK", "DEF", "SP.ATK", "SP.DEF", "SPEED" };
+    static const char* const LABELS1[4] = { "ATK", "DEF", "SPECIAL", "SPEED" };
+    const int n = f->one ? 4 : 5;
+    int used = 0;
+    char text[12];
+    for (int k = 0; k < n; k++) used += pd_text_sized_width(pd_tr(f->one ? LABELS1[k] : LABELS[k]), 8, 8);
+    const int spare = w > used ? (w - used) / n : 0;
+    for (int k = 0; k < n; k++) {
+        const int i = f->one ? ORDER1[k] : ORDER[k], stage = f->out->hasFacts ? f->out->stages[i + 1] : 0;
+        const char* const label = pd_tr(f->one ? LABELS1[k] : LABELS[k]);
+        const int cw = pd_text_sized_width(label, 8, 8) + spare;
+        sk_text(c, x, y, 14, cw, label, PD_MUTED, PD_MUTED_SHADOW, 8);
+        snprintf(text, sizeof text, "%d", f->out->stats[i]);
+        sk_text(c, x, y + 13, 14, cw, text, PD_LABEL, PD_LABEL_SHADOW, 8);
+        if (stage) stage_pill(c, x + pd_text_sized_width(text, 8, 8) + 3, y + 15, stage);
+        x += cw;
+    }
+    return 30;
+}
+
+static int sk_fact_moves(struct pd_canvas* c, const struct battle_data* d, const struct sk_facts* f, int x, int y, int w) {
+    const int half = (w - 10) / 2;
+    int n = 0, left = 0;
+    struct pd_bn_mon foe, you;
+    bool worked = f->you && f->you->species;
+    if (worked && f->out) pd_bn_from_battler(d->game, &foe, f->out);
+    else worked = worked && f->party && pd_bn_from_party(d->game, &foe, f->party);
+    if (worked) pd_bn_from_battler(d->game, &you, f->you);
+    for (int i = 0; i < PD_NUM_MOVES; i++) left += f->foe->moves[i] > 0;
+    for (int i = 0; i < PD_NUM_MOVES; i++) {
+        const int move = f->foe->moves[i];
+        if (move <= 0) continue;
+        const int cw = --left || n % 2 ? half : w;
+        char name[32], worth[40] = "";
+        struct pd_bn_range range;
+        const int cx = x + n % 2 * (half + 10), cy = y + n / 2 * 17;
+        if (worked && foe.hasStats && you.hasStats && pd_move_power(d->game, move) > 0 && pd_bn_damage(d->game, &foe, &you, move, &range))
+            pd_bn_words(worth, sizeof worth, &range, false);
+        int ww = *worth ? pd_text_sized_width(worth, 8, 8) : 0;
+        const int nw = pd_text_sized_width(move_name(d, move, name, sizeof name), 8, 8);
+        if (nw + ww + 14 > cw) ww = 0;
+        pd_fill(c, cx, cy + 3, 3, 11, ui_type_color(move_type(d, move)));
+        sk_text(c, cx + 8, cy, 17, cw - 8 - (ww ? ww + 6 : 0), name, PD_LABEL, PD_LABEL_SHADOW, 8);
+        if (ww) sk_text_right(c, cx + cw, cy, 17, ww, worth, PD_MUTED, PD_MUTED_SHADOW, 8);
+        n++;
+    }
+    return (n + 1) / 2 * 17;
+}
+
+static int sk_facts(struct pd_canvas* c, const struct battle_data* d, const struct sk_facts* f, int x, int y, int w) {
+    const int top = y;
+    char name[40] = "";
+    const int item = f->out ? f->out->heldItem : f->party ? f->party->heldItem : 0;
+    const char* const held = item ? pd_item_name(d->game, item) : NULL;
+    const bool stats = f->out && f->out->stats[0] > 0;
+    if (f->out && f->out->hasFacts && !f->two && !f->one) pd_dex_ability_name(d->game, f->out->ability, name, sizeof name);
+    if (f->level >= 2 && !f->one && (stats || held)) {
+        const char* const value = held && *held ? held : pd_tr("NONE");
+        if (*name && w >= 230) {
+            sk_fact(c, x, y, w / 2 - 4, "ABILITY", name);
+            y += sk_fact(c, x + w / 2 + 5, y, w / 2 - 5, "ITEM", value);
+        } else {
+            if (*name) y += sk_fact(c, x, y, w, "ABILITY", name);
+            y += sk_fact(c, x, y, w, "ITEM", value);
+        }
+    }
+    if (f->level >= 3 && stats) y += sk_fact_stats(c, f, x, y, w);
+    if (f->level >= 1) y += sk_fact_moves(c, d, f, x, y, w);
+    return y - top;
+}
+
 static void sk_foe(struct pd_ui* ui, struct pd_canvas* c, const struct battle_data* d, const struct pd_snapshot* s, int y) {
     static uint32_t sprite[PD_SPRITE * PD_SPRITE];
     static int loaded = -1;
@@ -483,15 +572,38 @@ static void sk_foe(struct pd_ui* ui, struct pd_canvas* c, const struct battle_da
         sk_chart(d->game, &foe, !i, &chart[i]);
         lines += sk_chart_lines(NULL, &chart[i], 0, 0, inner, line);
     }
-    if (4 * pad + 2 * headH + lines * line - 8 > h - z.gap) line = 13, headH = 16, pad = 5;
+    struct sk_facts facts = { party ? NULL : &s->battlers[second >= 0 && ui->foeShown == second ? 3 : 1], party, &foe, &s->battlers[PD_POS_PLAYER_LEFT],
+                              d->game->cfg && d->game->cfg->gb && d->game->cfg->gb->gen == 1, d->game->cfg && d->game->cfg->gb, 0 };
+    int factsH = 0, room = h - z.gap;
+    if (!pd_spoil_hiding() && !d->source) {
+        pd_clip(c, 0, 0, 0, 0);
+        for (facts.level = 3; facts.level > 0; facts.level--) {
+            const int got = sk_facts(c, d, &facts, rx + side, y, inner);
+            if (!got) continue;
+            factsH = got + 2 * (big ? 7 : 4);
+            if (factsH + z.gap + 4 * 5 + 2 * 16 + lines * 13 - 8 <= room) break;
+            factsH = 0;
+        }
+        pd_unclip(c);
+    }
+    int top = y;
+    if (factsH) {
+        pd_list_box(c, rx, y, rw, factsH);
+        pd_clip(c, rx, y, rw, factsH);
+        sk_facts(c, d, &facts, rx + side, y + (big ? 7 : 4), inner);
+        pd_unclip(c);
+        top += factsH + z.gap;
+        room -= factsH + z.gap;
+    }
+    if (4 * pad + 2 * headH + lines * line - 8 > room) line = 13, headH = 16, pad = 5;
     for (int i = 0; i < 2; i++) {
         need[i] = 2 * pad + headH + sk_chart_lines(NULL, &chart[i], 0, 0, inner, line) * line - 4;
     }
-    int first = (h - z.gap) / 2;
-    if (need[1] > h - z.gap - first) first = h - z.gap - need[1];
+    int first = room / 2;
+    if (need[1] > room - first) first = room - need[1];
     if (need[0] > first) first = need[0];
     for (int i = 0; i < 2; i++) {
-        const int by = i ? y + first + z.gap : y, bh = i ? bottom - by : first, ty = by + (bh - need[i]) / 2 + pad;
+        const int by = i ? top + first + z.gap : top, bh = i ? bottom - by : first, ty = by + (bh - need[i]) / 2 + pad;
         pd_list_box(c, rx, by, rw, bh);
         pd_clip(c, rx, by, rw, bh);
         sk_text(c, rx + side, ty, 16, inner, pd_tr(i ? "RESISTS" : "WEAK TO"), PD_LABEL, PD_LABEL_SHADOW, z.num);

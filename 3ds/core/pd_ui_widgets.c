@@ -5,6 +5,7 @@
 #include "pd_tr.h"
 #include "pd_tables.h"
 #include "pd_ui_internal.h"
+#include "pd_sakura.h"
 
 #define HP_FRAME 0x525252
 #define HP_LABEL 0xFFD652
@@ -245,6 +246,7 @@ void ui_status_badge(struct pd_canvas* c, int x, int y, uint32_t status) {
 }
 
 void ui_notice(struct pd_canvas* c, const char* title, const char* line1, const char* line2) {
+    if (sk_notice(c, title, line1, line2)) return;
     int y = CONTENT_Y + 30;
     title = pd_tr(title);
     line1 = pd_tr(line1);

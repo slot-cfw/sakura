@@ -16,6 +16,7 @@
 #include "pd_settings.h"
 #include "pd_shiny_odds.h"
 #include "pd_ui_internal.h"
+#include "pd_sakura.h"
 
 static void cycle_button(struct pd_ui* ui, int row);
 static int cycleDir = 1;
@@ -57,8 +58,9 @@ const struct pd_art* ui_tab_art(enum pd_tab t) {
 bool ui_tab_available(const struct pd_ui* ui, const struct pd_game* g, enum pd_tab t) {
     // A backend that draws its own tabs (ui->content) says which it has; 0 = every tab this game has.
     if (ui->availableTabs && !(ui->availableTabs & (1u << t))) return false;
+    if (ui_bar_height && t == PD_TAB_CARD) return false;
     if (ui_bar_height && ui->settings && ui->settings->noExtraTools &&
-        (t == PD_TAB_GUIDE || t == PD_TAB_NUZLOCKE || t == PD_TAB_HUNT || t == PD_TAB_CARD)) return false;
+        (t == PD_TAB_GUIDE || t == PD_TAB_NUZLOCKE || t == PD_TAB_HUNT)) return false;
     if (ui->content) return true;
     const struct pd_config* cfg = g ? g->cfg : NULL;
     switch (t) {
@@ -341,7 +343,8 @@ static void tab_bar(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game*
     int n = chips(ui, g, tabs);
     bool hasMore = ui_more_tabs(ui, g, more) > 0;
     const bool home = ui->homeTab;
-    int icons = (hasMore ? 2 : 1) + (home ? 1 : 0);
+    const bool closes = ui_bar_height && host && host->closeChip;
+    int icons = (hasMore ? 2 : 1) + (home ? 1 : 0) + closes;
     // L / R at the ends while the buttons are the companion's (ShoulderHint).
     const bool shoulderHints = ui->keyFocus && !ui->shoulderTabs;
     int keys = shoulderHints ? 2 * (SHOULDER_W + CHIP_GAP) : 0;
@@ -399,6 +402,7 @@ static void tab_bar(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game*
         x += FF_W + CHIP_GAP;
     }
     icon_chip(ui, c, x, &PD_ICON_GEAR, ui->tab == PD_TAB_SETTINGS && ui->overlay != PD_OVERLAY_MORE, HIT_TAB + PD_TAB_SETTINGS);
+    if (closes) icon_chip(ui, c, x + ICON_CHIP_W + CHIP_GAP, &SK_ICON_CLOSE, false, HIT_CLOSE_MENU);
     if (shoulderHints) {
         x += ICON_CHIP_W + CHIP_GAP;
         chip(ui, c, x, SHOULDER_W, false, HIT_SHOULDER_R);
@@ -408,7 +412,7 @@ static void tab_bar(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game*
 
 // What the cursor can land on (linux/main.c's focus): not the tab bar, nor a scrim, a list's drag area or its bar.
 static bool focusable(int id) {
-    return !(id >= HIT_TAB && id < HIT_TAB + PD_TAB_COUNT) && id != HIT_HOME && id != HIT_MORE && id != HIT_FF && id != HIT_SCRIM && id != HIT_BAG_LIST &&
+    return !(id >= HIT_TAB && id < HIT_TAB + PD_TAB_COUNT) && id != HIT_HOME && id != HIT_MORE && id != HIT_CLOSE_MENU && id != HIT_FF && id != HIT_SCRIM && id != HIT_BAG_LIST &&
         id != HIT_DEX_LIST && id != HIT_GUIDE_LIST && id != HIT_SETTINGS_LIST && id != HIT_SCROLL_BAR && id != HIT_HUNT_LIST && id != HIT_MISSION_LIST &&
         id != HIT_SHOULDER_L && id != HIT_SHOULDER_R && !(id >= HIT_SETTINGS_GROUP && id < HIT_SETTINGS_GROUP + 10);
 }
@@ -487,6 +491,8 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
     }
     ui_game = g;
     ui_bar_height = !ui_sakura(host) ? 0 : c->h >= 300 ? 40 : c->h >= 240 ? 28 : 0;
+    pd_tr_words = ui_bar_height ? sk_word : NULL;
+    if (ui->tab != ui->boxAskTab) ui->boxAsking = false;
     ui->hitCount = 0;
     ui->startId = -1;
     ui->monPage = ui->boxGrid = ui->boxPlacing = ui->mapSide = ui->partyCards = ui->guideWide = ui->moreTiles = ui->battleWide = ui->itemPage = false;
@@ -663,11 +669,16 @@ bool ui_summary_learn(struct pd_ui* ui) {
 }
 
 static void act(struct pd_ui* ui, int id) {
+    if (sk_box_answer(ui, id)) return;
     ui_settings_tapped(ui, id);
     ui->settingsRail = -1;
     if ((ui->overlay == PD_OVERLAY_PICK_GAME || (ui->overlay == PD_OVERLAY_NONE && ui->pickerShown)) &&
         ui_game_picker_act(ui, id, ui->pickerCount))
         return;
+    if (id == HIT_CLOSE_MENU) {
+        ui->action = PD_ACTION_CLOSE_MENU;
+        return;
+    }
     if (ui_wrong_game_act(ui, id)) return;
     if (id == HIT_BLOCKED_LINK) {
         ui->action = PD_ACTION_BLOCKED_LINK;
@@ -1223,8 +1234,8 @@ bool pd_ui_touch(struct pd_ui* ui, int x, int y, bool down) {
             ui->pageStrip = 0;
             // A box Pokémon can be dragged onto another slot of the same box (a swap when it is taken).
             ui->boxDragFrom = ui->boxDragTo = -1;
-            if (ui->tab == PD_TAB_BOXES && !ui->boxSummary && ui->boxMoves && id >= HIT_BOX_SLOT &&
-                id < HIT_BOX_SLOT + PD_BOX_SLOTS && ui->boxes && !ui->boxes->list && ui->boxes->has[id - HIT_BOX_SLOT]) {
+            if (ui->tab == PD_TAB_BOXES && ui->boxSummary < 0 && !ui->boxSwapPick && ui->boxMoves && id >= HIT_BOX_SLOT &&
+                id < HIT_BOX_SLOT + PD_BOX_SLOTS && ui->boxes && (!ui->boxes->list || ui->boxGrid) && ui->boxes->has[id - HIT_BOX_SLOT]) {
                 ui->boxDragFrom = ui->boxDragTo = id - HIT_BOX_SLOT;
             }
             ui->barDragging = id == HIT_SCROLL_BAR;
@@ -1301,10 +1312,12 @@ bool pd_ui_touch(struct pd_ui* ui, int x, int y, bool down) {
             act(ui, HIT_BOX_SLOT + from);
             return true;
         }
+        if (sk_box_drop(ui, from, to)) return true;
         const char* why = ui->boxMoveTo
             ? ui->boxMoveTo(ui->boxMoveToCtx, ui->boxShown, from, ui->boxShown, to)
             : "Moving between box slots isn't available here.";
-        snprintf(ui->boxMessage, sizeof ui->boxMessage, "%s", why ? why : "MOVED.");
+        snprintf(ui->boxMessage, sizeof ui->boxMessage, "%s", why ? why : ui->boxGrid ? "" : "MOVED.");
+        if (!why) ui->boxCursor = to;
         if (!why) ui->boxSlot = to;
         return true;
     }
@@ -1459,6 +1472,10 @@ void pd_ui_focus_press(struct pd_ui* ui) {
 }
 
 bool pd_ui_back(struct pd_ui* ui) {
+    if (ui->boxAsking) {
+        ui->boxAsking = false;
+        return true;
+    }
     if (ui->itemPicking) {
         if (ui->itemMoveSlot >= 0) ui->itemCursor = ui->itemMoveSlot, ui->itemMoveSlot = -1;
         else ui->itemPicking = false;

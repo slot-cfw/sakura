@@ -7,7 +7,6 @@
 #include <string.h>
 #include <time.h>
 
-#include "pd_card.h"
 #include "pd_hunt.h"
 #include "pd_sakura.h"
 #include "pd_ui_internal.h"
@@ -1459,6 +1458,7 @@ void ui_more_page(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g
 }
 
 static void confirm(struct pd_ui* ui, struct pd_canvas* c, const char* title, const char* text, const char* yes) {
+    if (sk_confirm(ui, c, title, text, yes)) return;
     int x = MARGIN, w = c->w - 2 * MARGIN;
     int y = CONTENT_Y + 8;
     title_window(c, y, title);
@@ -1614,7 +1614,7 @@ void ui_overlay(struct pd_ui* ui, struct pd_canvas* c) {
                 "Go back to the saved state? Play since then is lost; the save file isn't touched.", "LOAD");
         break;
     case PD_OVERLAY_CONFIRM_BOX:
-        confirm(ui, c, "SAVE THE GAME", "Changing boxes saves the game, just like at the PC. Save and go on?", "SAVE");
+        confirm(ui, c, "SAVE THE GAME", "Changing box saves your game.", "SAVE");
         break;
     case PD_OVERLAY_CONFIRM_LEAVE:
         confirm(ui, c, "CLOSE GAME",

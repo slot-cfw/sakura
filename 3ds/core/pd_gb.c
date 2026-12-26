@@ -439,6 +439,32 @@ static bool decode_mon(const struct pd_gb_config* g, const uint8_t* raw, bool eg
     return true;
 }
 
+extern const struct pd_text pd_text_gb_yellow, pd_text_gb_crystal;
+
+bool pd_gb_plain_moves(const struct pd_game* g) {
+    static const struct pd_text* known;
+    static bool plain;
+    const struct pd_text* const t = g && g->cfg && g->cfg->gb && !g->cfg->gb->polished ? g->cfg->text : NULL;
+    if (!t || !t->moves) return false;
+    if (t == known) return plain;
+    const struct pd_text* const own = g->cfg->gb->gen == 1 ? &pd_text_gb_yellow : &pd_text_gb_crystal;
+    known = t;
+    plain = t->movesCount == own->movesCount;
+    for (int i = 1; plain && i < t->movesCount; i++) plain = t->moves[i].type == own->moves[i].type && t->moves[i].power == own->moves[i].power;
+    return plain;
+}
+
+static uint32_t gb_boosts(const struct pd_gb_config* g, pd_read_fn read, void* ctx) {
+    static const uint8_t TYPES[2][8] = { { 2, 7, 0, 8, 9, 1, 25, 26 }, { 5, 21, 23, 22, 3, 24, 20, 4 } };
+    uint8_t have[2];
+    uint32_t out = 0;
+    if (g->gen == 1) return g->guideRam && rd(read, ctx, g->guideRam->badges, have, 1) ? have[0] : 0;
+    if (g->gen != 2 || g->polished || !g->guide2Ram || !rd(read, ctx, g->guide2Ram->badges, have, 2)) return 0;
+    for (int i = 0; i < 16; i++)
+        if (have[i / 8] >> i % 8 & 1) out |= 1u << TYPES[i / 8][i % 8];
+    return out;
+}
+
 static void decode_battle(const struct pd_gb_config* g, const uint8_t* raw, struct pd_battle_mon* b) {
     memset(b, 0, sizeof *b);
     int species, level, t1, t2, hp, maxHp, status, moves, pp;
@@ -487,6 +513,7 @@ static void decode_battle(const struct pd_gb_config* g, const uint8_t* raw, stru
     b->hp = hp;
     b->maxHp = maxHp;
     b->status = (uint32_t) status;
+    for (int i = 0; !g->polished && i < 5; i++) b->stats[i] = be16(raw + (g->gen == 1 ? 17 + 2 * (i < 3 ? i : 3) : 20 + 2 * i));
     for (int i = 0; i < 4; i++) {
         b->moves[i] = raw[moves + i];
         b->pp[i] = raw[pp + i] & 0x3F;
@@ -735,6 +762,8 @@ void pd_gb_snapshot_read(struct pd_snapshot* s, const struct pd_config* cfg, pd_
     uint8_t bm[G2_BATTLE + 8];
     int bsize = g->gen == 1 ? G1_BATTLE : g->polished ? POLISHED_BATTLE : G2_BATTLE;
     if (rd(read, ctx, g->battleMon, bm, (size_t) bsize)) decode_battle(g, bm, &s->battlers[PD_POS_PLAYER_LEFT]);
+    s->battlers[PD_POS_PLAYER_LEFT].boosts = gb_boosts(g, read, ctx);
+    for (int i = 0; i < s->partyCount; i++) s->party[i].boosts = s->battlers[PD_POS_PLAYER_LEFT].boosts;
     if (rd(read, ctx, g->enemyMon, bm, (size_t) bsize)) decode_battle(g, bm, &s->battlers[PD_POS_OPPONENT_LEFT]);
     if (mode == 2) {
         uint8_t n = 0;
@@ -1227,6 +1256,10 @@ static int internal_of(const struct pd_game* g, int dex) {
 
 static uint32_t base_stats_of(const struct pd_gb_dex1* t, int dex) {
     return dex == 151 && t->mewBaseStats ? t->mewBaseStats : t->baseStats + 28u * (uint32_t) (dex - 1);
+}
+
+int pd_gb_base_speed(const struct pd_game* g, int species) {
+    return gbDex1 && g->rom && species > 0 ? gb_u8(g, base_stats_of(gbDex1, species) + 4) : 0;
 }
 
 bool pd_gb_dex_entry(const struct pd_game* g, int dex, struct pd_dex_entry* out) {

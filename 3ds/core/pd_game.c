@@ -455,6 +455,8 @@ static const struct pd_gb_icons GB_ICONS_CRYSTAL = { .gen = 2, .pointers = GB_OF
     .bank = 0x23, .menuPal = GB_OFF(0x02, 0x7681), .eggIcon = 0x1C };
 static const struct pd_gb_icons GB_ICONS_GOLD_SILVER = { .gen = 2, .pointers = GB_OFF(0x23, 0x6A70), .data = GB_OFF(0x23, 0x6975),
     .bank = 0x23, .menuPal = GB_OFF(0x02, 0x7AC6), .eggIcon = 0x1C };
+static const struct pd_gb_icons GB_ICONS_SILVER = { .gen = 2, .pointers = GB_OFF(0x23, 0x6A56), .data = GB_OFF(0x23, 0x695B),
+    .bank = 0x23, .menuPal = GB_OFF(0x02, 0x7AC6), .eggIcon = 0x1C };
 // German Gold / Silver (Gen2Art.GOLD_DE / SILVER_DE): the icon tables a few bytes later, each version its own.
 static const struct pd_gb_icons GB_ICONS_GOLD_DE = { .gen = 2, .pointers = GB_OFF(0x23, 0x6A72), .data = GB_OFF(0x23, 0x6977),
     .bank = 0x23, .menuPal = GB_OFF(0x02, 0x7AC6), .eggIcon = 0x1C };
@@ -473,7 +475,7 @@ static const struct pd_gb_dex1 GB_DEX_RED = { .baseStats = GB_OFF(0x0E, 0x43DE),
 static const struct pd_gb_icons* gb_icons_of(const struct pd_config* cfg) {
     return cfg == &PD_GB_CONFIG_YELLOW ? &GB_ICONS_YELLOW : cfg == &PD_GB_CONFIG_RED || cfg == &PD_GB_CONFIG_BLUE ? &GB_ICONS_RED_BLUE :
            cfg == &PD_GB_CONFIG_CRYSTAL || cfg == &PD_GB_CONFIG_CRYSTAL_DE ? &GB_ICONS_CRYSTAL :
-           cfg == &PD_GB_CONFIG_GOLD || cfg == &PD_GB_CONFIG_SILVER ? &GB_ICONS_GOLD_SILVER :
+           cfg == &PD_GB_CONFIG_GOLD ? &GB_ICONS_GOLD_SILVER : cfg == &PD_GB_CONFIG_SILVER ? &GB_ICONS_SILVER :
            cfg == &PD_GB_CONFIG_GOLD_DE ? &GB_ICONS_GOLD_DE : cfg == &PD_GB_CONFIG_SILVER_DE ? &GB_ICONS_SILVER_DE : NULL;
 }
 

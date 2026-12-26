@@ -1839,6 +1839,7 @@ static void slot_tag(struct pd_canvas* c, int x, int y, int w, const char* text,
     ui_game_tag(c, x + w - tw - 4, y + 7, text, fill, 0xFFFFFF, 0);
 }
 
+#include "pd_sakura_sprite.inc"
 #include "pd_sakura_party.inc"
 
 void ui_party_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s,
@@ -1846,6 +1847,8 @@ void ui_party_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g
     ui->summaryCanSwitch = host && host->canSwitchParty && s->partyCount > 1 && !s->inBattle;
     ui->summaryEvolve = host && host->tradeEvoSupported && ui->settings && ui->settings->tradeEvos && !s->inBattle &&
                         ui->summarySlot >= 0 && ui->summarySlot < 6 && host->evolveTo[ui->summarySlot] > 0;
+    ui->summaryTake = host && host->itemCanTake && !s->inBattle && ui->tab == PD_TAB_PARTY && ui->summarySlot >= 0 &&
+                      ui->summarySlot < s->partyCount && host->itemCanTake(s->party[ui->summarySlot].heldItem);
     ui->summaryHatch = host && host->quickHatchSupported && ui->settings && ui->settings->quickHatch && !s->inBattle &&
                        ui->summarySlot >= 0 && ui->summarySlot < s->partyCount && s->party[ui->summarySlot].egg;
     ui->centerOffer = 0;

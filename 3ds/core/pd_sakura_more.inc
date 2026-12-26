@@ -9,12 +9,6 @@ static void sk_more_status(const struct pd_ui* ui, const struct pd_game* g, enum
         const struct pd_hunt* h = pd_hunt_active();
         if (h) snprintf(out, len, "%s%s%d", h->targetName, *h->targetName ? "  " : "", h->count);
         else snprintf(out, len, "%s", pd_tr("OFF"));
-    } else if (tab == PD_TAB_CARD && s && s->valid) {
-        struct pd_card_info card;
-        if (!pd_card_info(g, s, &card)) return;
-        int n = 0;
-        for (int i = 0; i < 16; i++) n += card.badges >> i & 1;
-        snprintf(out, len, "%s %d", pd_tr("BADGES"), n);
     }
 }
 
