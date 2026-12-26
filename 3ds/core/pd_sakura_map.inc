@@ -2,6 +2,11 @@ static struct {
     int x, w, y, h, count, ids[8];
 } skSide;
 
+static bool sk_area_here(const struct pd_game* g, const struct pd_host_info* host) {
+    const struct pd_area_tables* t = area_tables(g, host);
+    return t && areaHere.ok && areaHere.t == t && areaHere.rom == pd_rom_id(g);
+}
+
 static int sk_map_side_width(void) { return sk_size().strip > 30 ? 74 : 60; }
 
 static void sk_map_view(struct pd_ui* ui, struct pd_canvas* c, int cropW, int cropH, int foot, bool fill) {

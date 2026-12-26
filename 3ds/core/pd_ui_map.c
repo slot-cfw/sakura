@@ -305,6 +305,7 @@ static struct {
 static const struct pd_area* areaShown; // what ui_map_tab drew (for ui_map_act)
 static bool areaShownPlace;             // ... a picked place's, not the player's
 static int areaFloorShown = -1, areaHereFloor = -1;
+static bool areaPicked;
 static int areaImgW, areaImgH;
 
 static const struct pd_area_tables* area_tables(const struct pd_game* g, const struct pd_host_info* host) {
@@ -680,12 +681,12 @@ void ui_map_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, 
     if (hasPlayer && page == playerPage && art->hasHead[gender]) draw_head(c, art->head[gender], ptx, pty);
     pd_unclip(c);
     for (int i = 0; i < n; i++) cursor_pixels(c, rects[i].x * 8, rects[i].y * 8, rects[i].w * 8, rects[i].h * 8, ui->mapBlink, g->kind == PD_GAME_GB ? PD_GB_INK : CURSOR);
-    const bool toArea = (area && ui->mapPage < 0 && ui->mapSel < 0 && ui->mapDungeon < 0) ||
-                        (ui->mapSel >= 0 && place_area(g, host, ui->mapDungeon >= 0 ? ui->mapDungeon : ui->mapSel));
+    areaPicked = ui->mapSel >= 0 && place_area(g, host, ui->mapDungeon >= 0 ? ui->mapDungeon : ui->mapSel);
+    const bool toArea = (area && ui->mapPage < 0 && ui->mapSel < 0 && ui->mapDungeon < 0) || areaPicked;
     if (side) {
         const char* labels[6] = { "PLACES", "ME" };
         int ids[6] = { HIT_MAP_PLACES, HIT_MAP_ME }, count = 2;
-        if (toArea) labels[count] = "AREA MAP", ids[count++] = HIT_MAP_AREA;
+        if (toArea || sk_area_here(g, host)) labels[count] = "AREA MAP", ids[count++] = HIT_MAP_AREA;
         if (host && host->flyReady) labels[count] = "FLY", ids[count++] = HIT_MAP_FLY;
         if (art->pages > 1) labels[count] = pd_map_page_name(g, (page + 1) % art->pages), ids[count++] = HIT_MAP_REGION;
         if (host && host->flightReady) labels[count] = host->flying ? "LAND" : "TAKE OFF", ids[count++] = HIT_MAP_TAKE_OFF;
@@ -873,7 +874,7 @@ bool ui_map_act(struct pd_ui* ui, int id) {
             return false;
         }
     }
-    if (id == HIT_MAP_AREA && ui->mapSel >= 0) {
+    if (id == HIT_MAP_AREA && areaPicked) {
         ui->areaPlace = ui->mapDungeon >= 0 ? ui->mapDungeon : ui->mapSel;
         ui->areaFloor = ui->areaMarker = -1;
         return true;

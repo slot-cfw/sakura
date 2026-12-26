@@ -650,6 +650,27 @@ static void test_map(int w, int h, bool dark) {
     assert(ui.mapSelTx == 5 && ui.mapSelTy == 5);
     draw();
     shot("map-picked");
+    int picked = 0, own = 0;
+    for (int ty = 2; ty < 17; ty++)
+        for (int tx = 1; tx < 29; tx++) {
+            assert(pd_ui_map_tile(tx, ty, &x, &y, &tw, &th));
+            ui.touchX0 = x + tw / 2;
+            ui.touchY0 = y + th / 2;
+            ui_map_act(&ui, HIT_MAP);
+            draw();
+            assert(!pd_ui_map_area_shown() && hit(HIT_MAP_AREA));
+            const int sel = ui.mapSel;
+            tap(HIT_MAP_AREA);
+            draw();
+            assert(pd_ui_map_area_shown());
+            if (ui.areaPlace >= 0) picked++;
+            else own++;
+            tap(HIT_MAP_REGION);
+            draw();
+            assert(!pd_ui_map_area_shown() && ui.mapSel == sel && hit(HIT_MAP_AREA));
+        }
+    assert(picked && own);
+    ui.areaPickShow = -1;
     tap(HIT_MAP_ME);
     assert(ui.mapSel < 0);
     settings.mapOpensOn = 1;
