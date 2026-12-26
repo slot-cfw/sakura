@@ -2123,6 +2123,8 @@ static void follower_setup(uint32_t crc);
 static void ride_setup(void);
 static void ride_stop(void);
 static void ride_tick(void);
+static bool gb_battle_busy(void);
+static void boxes_read(struct pd_boxes *b, int box);
 static void text_look_refresh(void);
 static void follower_stop(void);
 
@@ -2146,7 +2148,7 @@ static const char* box_move_to(void* ctx, int fromBox, int fromSlot, int toBox, 
     return "Not now: move POKéMON on the field, out of battles and menus.";
   if (!pd_boxes_move(&game, pd_lr_read_memory, pd_lr_write_memory, ctx, fromBox, fromSlot, toBox, toSlot))
     return "The boxes have changed. Try again.";
-  pd_boxes_read(&boxes, &game, pd_lr_read_memory, ctx, ui.boxShown);
+  boxes_read(&boxes, ui.boxShown);
   return NULL;
 }
 
@@ -3362,9 +3364,12 @@ static void wings_sync(void) {
 }
 
 static bool bag_busy(void);
-static bool gb_battle_busy(void);
 static void bag_drop(void);
 static void bag_setup(const uint8_t *rom, size_t len);
+static void gp_setup(const uint8_t *rom, size_t len);
+static bool gp_on(void);
+static int gp_current(void);
+static const char *gp_order(int ask, int box, int slot, uint32_t key, int partySlot, uint32_t partyKey);
 static bool battle_orders(void) {
   static int quiet, settled;
   if (!companion || dualOn || !battleInputOn || !ui_sakura(&host) || ui.tab != PD_TAB_BATTLE)
@@ -4616,6 +4621,11 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   host.flightSupported = freeFlight; // FLY STYLE / FLIGHT AREA / FLY ON (SCENIC needs scenic_ok, else classic)
   host.itemCanUse = polishedActions ? polished_potion : NULL;
   bag_setup(rom, len);
+  gp_setup(rom, len);
+  if (gp_on()) {
+    boxesOk = boxMovesOk = ui.boxMoves = true;
+    ui.boxes = &boxes;
+  }
   host.expandGame = wideSupported;
   // STATES: ten slots in the host's states folder, slot 0 the same file its SAVE / LOAD hotkeys write.
   host.hasStates = pdHost;
@@ -5774,9 +5784,9 @@ static bool ball_room(void) {
     static struct pd_boxes pc;
     ballBoxRoom = 0;
     if (boxesOk) {
-      pd_boxes_read(&pc, &game, pd_lr_read_memory, core, 0);
+      boxes_read(&pc, 0);
       for (int b = 0; pc.ok && b < pc.boxCount && !ballBoxRoom; b++)
-        if (pc.count[b] < PD_BOX_SLOTS) ballBoxRoom = 1;
+        if (pc.count[b] < (pc.slots ? pc.slots : PD_BOX_SLOTS)) ballBoxRoom = 1;
     }
   }
   return ballBoxRoom > 0;
@@ -7530,8 +7540,10 @@ RETRO_API void retro_run(void) {
   if (missionsOk && ui.tab == PD_TAB_MISSIONS && (frames % 30 == 0 || !missionLog.valid))
     pd_missions_read(&missionLog, &game, pd_lr_read_memory, core);
   if (boxesOk && (ui.tab == PD_TAB_BOXES || ui.overlay == PD_OVERLAY_PICK_BOX || ui.boxDepositing) &&
-      (frames % 30 == 0 || !boxes.boxCount || ui.boxShown != boxes.shown))
-    pd_boxes_read(&boxes, &game, pd_lr_read_memory, core, ui.boxShown);
+      (frames % 30 == 0 || !boxes.boxCount || ui.boxShown != boxes.shown)) {
+    if (gp_on() && !boxes.boxCount) ui.boxShown = gp_current();
+    boxes_read(&boxes, ui.boxShown);
+  }
   companionWas = companion;
   frames++;
   if (webOn && !ff && !dualOn) {
@@ -7666,10 +7678,10 @@ RETRO_API void retro_run(void) {
   if (boxAsk && !companion && !webOn) {
     boxAsk = 0;
   }
-  if (boxesOk && boxAsk && pk_call_safe(core)) {
+  if (boxesOk && boxAsk && (gp_on() || pk_call_safe(core))) {
     int ask = boxAsk;
     boxAsk = 0;
-    bool boxBusy = flyBattle || (wideSupported && pk_wide_scene() != PK_WIDE_SCENE_FIELD);
+    bool boxBusy = !gp_on() && (flyBattle || (wideSupported && pk_wide_scene() != PK_WIDE_SCENE_FIELD));
     const struct pd_mon *boxMon = ui.boxSlot >= 0 ? &boxes.mons[ui.boxSlot] : NULL;
     const struct pd_mon *partyMon =
         ui.boxPartySlot >= 0 && ui.boxPartySlot < snap.partyCount ? &snap.party[ui.boxPartySlot] : NULL;
@@ -7688,7 +7700,14 @@ RETRO_API void retro_run(void) {
         snprintf(partyName, sizeof partyName, "%s", pd_species_name(&game, partyMon->species, species, sizeof species));
     }
     enum pd_box_outcome r = PD_BOX_FAILED;
-    if (ask == PD_ACTION_BOX_WITHDRAW && boxMon)
+    const char *why = NULL;
+    if (gp_on()) {
+      const bool deposit = ask == PD_ACTION_BOX_DEPOSIT;
+      why = snap.inBattle ? pd_box_outcome_text(PD_BOX_NOT_NOW)
+                          : gp_order(ask, deposit ? ui.boxTarget : boxes.shown, ui.boxSlot, boxMon ? boxMon->personality : 0, ui.boxPartySlot,
+                                     partyMon ? partyMon->personality : 0);
+      r = why ? PD_BOX_FAILED : PD_BOX_DONE;
+    } else if (ask == PD_ACTION_BOX_WITHDRAW && boxMon)
       r = pd_box_withdraw(core, game.cfg, boxes.shown, ui.boxSlot, boxMon->personality, boxBusy);
     else if (ask == PD_ACTION_BOX_SWAP && boxMon && partyMon)
       r = pd_box_swap(core, game.cfg, boxes.shown, ui.boxSlot, boxMon->personality, ui.boxPartySlot, partyMon->personality,
@@ -7697,7 +7716,7 @@ RETRO_API void retro_run(void) {
       r = pd_box_deposit_at(core, game.cfg, ui.boxPartySlot, partyMon->personality, ui.boxTarget, ui.boxTargetSlot, boxBusy);
     const char *where = boxes.names[ask == PD_ACTION_BOX_DEPOSIT ? ui.boxTarget : boxes.shown];
     if (r != PD_BOX_DONE)
-      snprintf(ui.boxMessage, sizeof ui.boxMessage, "%s", pd_box_outcome_text(r));
+      snprintf(ui.boxMessage, sizeof ui.boxMessage, "%s", why ? why : pd_box_outcome_text(r));
     else if (ui_sakura(&host))
       *ui.boxMessage = 0;
     else if (ask == PD_ACTION_BOX_WITHDRAW)
@@ -7709,7 +7728,7 @@ RETRO_API void retro_run(void) {
       snprintf(ui.boxMessage, sizeof ui.boxMessage, "%s was stored in %s. Save in the game to keep it.", partyName, where);
     if (r == PD_BOX_DONE)
       ui.boxSummary = ui.boxSlot = ui.summarySlot = -1;
-    pd_boxes_read(&boxes, &game, pd_lr_read_memory, core, ui.boxShown);
+    boxes_read(&boxes, ui.boxShown);
     // The party the companion shows is read when it opens: bring it up to date with the move now.
     if (r == PD_BOX_DONE)
       snapshot();

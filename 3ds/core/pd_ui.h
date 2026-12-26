@@ -789,6 +789,7 @@ struct pd_ui {
     int boxShown, boxSlot, boxSummary, boxPartySlot, boxTarget;
     bool boxSwapPick, boxDepositing;
     int boxPlaceAt, boxTargetSlot;
+    enum pd_action boxOrder;
     char boxMessage[64];
     // A box slot under the stylus that can be dragged to another slot (from / to, -1 = nowhere), and the host's move.
     int boxDragFrom, boxDragTo;

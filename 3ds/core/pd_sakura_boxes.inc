@@ -1,6 +1,26 @@
 static struct {
-    bool withdraw, ready, swap;
+    bool withdraw, ready, swap, seek;
 } skBox;
+
+static int sk_box_slots(const struct pd_boxes* b) { return b->slots ? b->slots : PD_BOX_SLOTS; }
+static int sk_box_columns(const struct pd_boxes* b) { return b->list ? 5 : PD_BOX_COLUMNS; }
+
+static int sk_box_free(const struct pd_boxes* b) {
+    for (int i = 0; i < sk_box_slots(b); i++)
+        if (!b->has[i]) return i;
+    return -1;
+}
+
+static int sk_box_snap(const struct pd_boxes* b, int slot) { return b->list && !b->has[slot] ? sk_box_free(b) : slot; }
+
+static void sk_box_order(struct pd_ui* ui, enum pd_action action) {
+    if (!ui->boxes->saves || ui->boxes->current == ui->boxShown) {
+        ui->action = action;
+        return;
+    }
+    ui->boxOrder = action;
+    ui->overlay = PD_OVERLAY_CONFIRM_BOX;
+}
 
 static void sk_box_icon(struct pd_canvas* c, const struct pd_game* g, const struct pd_mon* m, int x, int y, int w, int h) {
     const uint32_t* px = pd_mon_icon_pixels(g, m->species, m->shiny);
@@ -18,8 +38,8 @@ static void sk_box_icon(struct pd_canvas* c, const struct pd_game* g, const stru
 
 static void sk_box_neighbours(const struct pd_boxes* b, int shown, int* prev, int* next) {
     *prev = *next = 0;
-    for (int i = 1; i < PD_BOX_SLOTS; i++) {
-        const int after = (shown + i) % PD_BOX_SLOTS, before = (shown + PD_BOX_SLOTS - i) % PD_BOX_SLOTS;
+    for (int i = 1; i < sk_box_slots(b); i++) {
+        const int after = (shown + i) % sk_box_slots(b), before = (shown + sk_box_slots(b) - i) % sk_box_slots(b);
         if (!*next && b->has[after]) {
             columnSlots[1] = after;
             *next = HIT_SUMMARY_MON + 1;
@@ -61,7 +81,7 @@ static void sk_box_head(struct pd_ui* ui, struct pd_canvas* c, const struct pd_b
     sk_chip(ui, c, x + w - aw, CONTENT_Y, aw, z.strip, "", false, cursor == 3, HIT_BOX_NEXT);
     pd_triangle(c, x + w - aw / 2 - 3, CONTENT_Y + z.strip / 2 - 6, 6, PD_RIGHT, pd_chip_text(ui->pressedId == HIT_BOX_NEXT));
     sk_chip(ui, c, nx, CONTENT_Y, nw, z.strip, "", false, cursor == 2, HIT_BOX_NAME);
-    snprintf(text, sizeof text, "%s   %d / %d", sk_box_name(b, b->shown, name, sizeof name), b->count[b->shown], PD_BOX_SLOTS);
+    snprintf(text, sizeof text, "%s   %d / %d", sk_box_name(b, b->shown, name, sizeof name), b->count[b->shown], sk_box_slots(b));
     const bool named = ui->pressedId == HIT_BOX_NAME;
     sk_text_mid(c, nx + 6, CONTENT_Y, nw - 12, z.strip, text, pd_chip_text(named), pd_chip_shadow(named), z.title);
 }
@@ -70,10 +90,10 @@ static void sk_box_cells(struct pd_ui* ui, struct pd_canvas* c, const struct pd_
                          const struct pd_mon* incoming) {
     const struct sk_size z = sk_size();
     const int x = MARGIN, w = c->w - 2 * MARGIN, y = CONTENT_Y + z.strip + z.gap, h = c->h - z.strip - z.gap - y;
-    const int f = pd_list_box(c, x, y, w, h), rows = PD_BOX_SLOTS / PD_BOX_COLUMNS, iw = w - 2 * f, ih = h - 2 * f;
-    for (int i = 0; i < PD_BOX_SLOTS; i++) {
-        const int col = i % PD_BOX_COLUMNS, row = i / PD_BOX_COLUMNS, id = HIT_BOX_SLOT + i;
-        const int cx = x + f + col * iw / PD_BOX_COLUMNS, cw = x + f + (col + 1) * iw / PD_BOX_COLUMNS - cx;
+    const int f = pd_list_box(c, x, y, w, h), rows = sk_box_slots(b) / sk_box_columns(b), iw = w - 2 * f, ih = h - 2 * f;
+    for (int i = 0; i < sk_box_slots(b); i++) {
+        const int col = i % sk_box_columns(b), row = i / sk_box_columns(b), id = HIT_BOX_SLOT + i;
+        const int cx = x + f + col * iw / sk_box_columns(b), cw = x + f + (col + 1) * iw / sk_box_columns(b) - cx;
         const int cy = y + f + row * ih / rows, ch = y + f + (row + 1) * ih / rows - cy;
         const bool pressed = ui->pressedId == id;
         if (i == at || pressed) {
@@ -125,10 +145,15 @@ static bool sk_boxes(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
     return true;
 }
 
-static int sk_box_free(const struct pd_boxes* b) {
-    for (int i = 0; i < PD_BOX_SLOTS; i++)
-        if (!b->has[i]) return i;
-    return -1;
+static void sk_box_seek(struct pd_ui* ui, const struct pd_boxes* b) {
+    const int from = b->list ? b->current : ui->boxShown;
+    skBox.seek = false;
+    for (int i = 0; i < b->boxCount; i++) {
+        const int box = (from + i) % b->boxCount;
+        if (b->count[box] >= sk_box_slots(b)) continue;
+        ui->boxShown = box;
+        break;
+    }
 }
 
 bool ui_box_place(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_mon* m) {
@@ -136,6 +161,7 @@ bool ui_box_place(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g
     if (!sk_fits(c) || !ui->boxDepositing || !b || !b->ok || !b->boxCount) return false;
     const struct sk_size z = sk_size();
     ui->boxPlacing = true;
+    if (skBox.seek) sk_box_seek(ui, b);
     skBox.ready = b->shown == ui->boxShown;
     if (skBox.ready && ui->boxPlaceAt < 0) ui->boxPlaceAt = sk_box_free(b) >= 0 ? sk_box_free(b) : 0;
     const int at = skBox.ready ? ui->boxPlaceAt : -1;
@@ -152,15 +178,8 @@ bool ui_box_place(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g
 }
 
 static void sk_box_ask(struct pd_ui* ui) {
-    const struct pd_boxes* b = ui->boxes;
-    ui->boxDepositing = true;
+    ui->boxDepositing = skBox.seek = true;
     ui->boxPlaceAt = -1;
-    for (int i = 0; b->ok && i < b->boxCount; i++) {
-        const int box = (ui->boxShown + i) % b->boxCount;
-        if (b->count[box] >= PD_BOX_SLOTS) continue;
-        ui->boxShown = box;
-        break;
-    }
 }
 
 bool ui_box_step(struct pd_ui* ui, int dir) {
@@ -172,7 +191,7 @@ bool ui_box_step(struct pd_ui* ui, int dir) {
 
 static bool sk_box_place_act(struct pd_ui* ui, int id) {
     if (id >= HIT_BOX_SLOT && id < HIT_BOX_SLOT + PD_BOX_SLOTS) {
-        ui->boxPlaceAt = id - HIT_BOX_SLOT;
+        ui->boxPlaceAt = sk_box_snap(ui->boxes, id - HIT_BOX_SLOT);
         ui->pageStrip = 0;
         return true;
     }
@@ -192,7 +211,7 @@ static bool sk_box_place_act(struct pd_ui* ui, int id) {
         ui->boxTargetSlot = ui->boxPlaceAt;
         ui->boxPartySlot = ui->summarySlot;
         if (skBox.swap) ui->boxSlot = ui->boxPlaceAt;
-        ui->action = skBox.swap ? PD_ACTION_BOX_SWAP : PD_ACTION_BOX_DEPOSIT;
+        sk_box_order(ui, skBox.swap ? PD_ACTION_BOX_SWAP : PD_ACTION_BOX_DEPOSIT);
         return true;
     default: return false;
     }
@@ -219,10 +238,15 @@ bool pd_ui_place_control(struct pd_ui* ui, int dx, int dy, bool accept, bool sel
         ui_press(ui, HIT_SUMMARY_PC);
         return true;
     }
-    const int at = ui->boxPlaceAt < 0 ? 0 : ui->boxPlaceAt, col = at % PD_BOX_COLUMNS + dx, row = at / PD_BOX_COLUMNS + dy;
+    if (ui->boxPlaceAt < 0) return true;
+    const int at = ui->boxPlaceAt, col = at % sk_box_columns(ui->boxes) + dx, row = at / sk_box_columns(ui->boxes) + dy;
     if (row < 0) ui->pageStrip = 2;
-    else if (row >= PD_BOX_SLOTS / PD_BOX_COLUMNS) return false;
-    else if (col >= 0 && col < PD_BOX_COLUMNS) ui->boxPlaceAt = row * PD_BOX_COLUMNS + col;
+    else if (row >= sk_box_slots(ui->boxes) / sk_box_columns(ui->boxes)) return false;
+    else if (col >= 0 && col < sk_box_columns(ui->boxes)) {
+        const int to = sk_box_snap(ui->boxes, row * sk_box_columns(ui->boxes) + col);
+        if (dy > 0 && to == at) return false;
+        ui->boxPlaceAt = to;
+    }
     return true;
 }
 
@@ -253,7 +277,7 @@ static bool sk_box_list(struct pd_ui* ui, struct pd_canvas* c, const struct pd_b
         char text[16], name[32];
         const bool pressed = ui->pressedId == id;
         const struct sk_ink ink = sk_row_face(c, ix, ry, iw, z.line, i == ui->boxShown || pressed, i == ui->boxShown || pressed);
-        snprintf(text, sizeof text, "%d / %d", b->count[i], PD_BOX_SLOTS);
+        snprintf(text, sizeof text, "%d / %d", b->count[i], sk_box_slots(b));
         const int nw = pd_text_sized_width(text, z.num, 8);
         sk_text(c, ix + 12, ry, z.line, iw - 36 - nw, sk_box_name(b, i, name, sizeof name), ink.text, ink.shadow, z.title);
         sk_text_right(c, ix + iw - 12, ry, z.line, nw, text, ink.muted, ink.mutedShadow, z.num);
@@ -278,7 +302,7 @@ static bool sk_boxes_act(struct pd_ui* ui, int id, const struct pd_snapshot* s) 
     if (id != HIT_SUMMARY_PC || !skBox.withdraw) return false;
     ui->boxSlot = ui->boxCursor;
     if (s && s->partyCount >= PD_PARTY_SIZE) ui->boxSwapPick = true;
-    else ui->action = PD_ACTION_BOX_WITHDRAW;
+    else sk_box_order(ui, PD_ACTION_BOX_WITHDRAW);
     return true;
 }
 
@@ -304,15 +328,15 @@ bool pd_ui_boxes_control(struct pd_ui* ui, int dx, int dy, bool accept, bool sel
         else if (to >= 1 && to <= 3) ui->pageStrip = to;
         return true;
     }
-    const int col = ui->boxCursor % PD_BOX_COLUMNS + dx, row = ui->boxCursor / PD_BOX_COLUMNS + dy;
+    const int col = ui->boxCursor % sk_box_columns(ui->boxes) + dx, row = ui->boxCursor / sk_box_columns(ui->boxes) + dy;
     if (accept) {
         ui_press(ui, HIT_BOX_SLOT + ui->boxCursor);
         return true;
     }
     if (row < 0) ui->pageStrip = 2;
-    else if (row >= PD_BOX_SLOTS / PD_BOX_COLUMNS) {
+    else if (row >= sk_box_slots(ui->boxes) / sk_box_columns(ui->boxes)) {
         if (!skBox.withdraw) return false;
         ui->pageStrip = 4;
-    } else if (col >= 0 && col < PD_BOX_COLUMNS) ui->boxCursor = row * PD_BOX_COLUMNS + col;
+    } else if (col >= 0 && col < sk_box_columns(ui->boxes)) ui->boxCursor = row * sk_box_columns(ui->boxes) + col;
     return true;
 }

@@ -121,4 +121,45 @@ struct pd_gb2_items {
 extern const struct pd_gb2_items pd_gb2_items[];
 extern const int pd_gb2_items_count;
 
+struct pd_gb1_boxes {
+    const struct pd_gb_item_code* code;
+    uint32_t moveMon;
+    uint32_t removePokemon;
+    uint32_t bankswitch;
+    uint32_t setMapTextPointer;
+    uint32_t changeBoxEntry;
+    uint32_t emptyAllBoxes;
+    uint32_t curPartySpecies;
+    uint32_t whichPokemon;
+    uint32_t moveMonType;
+    uint32_t curMapTextPtr;
+    uint32_t partyCount;
+    uint32_t curBox;
+    uint32_t activeBox;
+};
+
+extern const struct pd_gb1_boxes pd_gb1_boxes[];
+extern const int pd_gb1_boxes_count;
+
+struct pd_gb2_boxes {
+    const struct pd_gb_item_code* code;
+    uint32_t send;
+    uint32_t remove;
+    uint32_t saveBox;
+    uint32_t saveGame;
+    uint32_t loadBox;
+    uint32_t curPartySpecies;
+    uint32_t curPartyMon;
+    uint32_t withdrawDeposit;
+    uint32_t playerId;
+    uint32_t savedPlayerId;
+    uint32_t saveCheck;
+    uint32_t curBox;
+    uint32_t activeBox;
+    uint32_t boxNames;
+};
+
+extern const struct pd_gb2_boxes pd_gb2_boxes[];
+extern const int pd_gb2_boxes_count;
+
 #endif

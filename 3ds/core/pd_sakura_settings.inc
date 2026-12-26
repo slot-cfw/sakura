@@ -210,7 +210,7 @@ int ui_pick_measure(struct pd_ui* ui, int* current) {
     sk.pickCount = sk.pickCurrent = 0;
     const bool list = ui->overlay != PD_OVERLAY_TAB_BAR && ui->overlay != PD_OVERLAY_PICK_GAME &&
                       (ui->overlay < PD_OVERLAY_CONFIRM_SAVE || ui->overlay > PD_OVERLAY_CONFIRM_LEAVE) &&
-                      ui->overlay != PD_OVERLAY_CONFIRM_RESET && ui->overlay != PD_OVERLAY_CONFIRM_RESTART;
+                      ui->overlay != PD_OVERLAY_CONFIRM_BOX && ui->overlay != PD_OVERLAY_CONFIRM_RESET && ui->overlay != PD_OVERLAY_CONFIRM_RESTART;
     if (list) {
         sk.measuring = true;
         ui_overlay(ui, &c);

@@ -352,7 +352,7 @@ bool ui_boxes_act(struct pd_ui* ui, int id, const struct pd_snapshot* s) {
         if (id >= HIT_SLOT && id < HIT_SLOT + PD_PARTY_SIZE && s && id - HIT_SLOT < s->partyCount) {
             ui->boxPartySlot = id - HIT_SLOT;
             ui->boxSwapPick = false;
-            ui->action = PD_ACTION_BOX_SWAP;
+            sk_box_order(ui, PD_ACTION_BOX_SWAP);
             return true;
         }
         return false;
@@ -372,7 +372,7 @@ bool ui_boxes_act(struct pd_ui* ui, int id, const struct pd_snapshot* s) {
         if (id == HIT_SUMMARY_PC) {
             ui->boxSlot = ui->boxSummary;
             if (s && s->partyCount >= PD_PARTY_SIZE) ui->boxSwapPick = true;
-            else ui->action = PD_ACTION_BOX_WITHDRAW;
+            else sk_box_order(ui, PD_ACTION_BOX_WITHDRAW);
             return true;
         }
         return false;

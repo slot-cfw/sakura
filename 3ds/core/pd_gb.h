@@ -226,6 +226,8 @@ struct pd_gb_party_mon {
     int hp;
 };
 enum pd_battle_state pd_gb_battle_menu(const struct pd_gb_config* c, pd_read_fn read, void* ctx, int* cursor);
+bool pd_gb_decode(const struct pd_gb_config* cfg, const uint8_t* raw, bool egg, struct pd_mon* out);
+void pd_gb_text(const struct pd_gb_config* cfg, const uint8_t* src, char* out, size_t len);
 struct pd_gb_party_menu pd_gb_party_menu(const struct pd_gb_config* c, pd_read_fn read, void* ctx);
 int pd_gb_party(const struct pd_gb_config* c, pd_read_fn read, void* ctx, struct pd_gb_party_mon* out);
 int pd_gb_out_slot(const struct pd_gb_config* c, pd_read_fn read, void* ctx);

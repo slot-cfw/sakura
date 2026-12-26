@@ -1192,3 +1192,379 @@ const struct pd_gb2_items pd_gb2_items[] = {
     },
 };
 const int pd_gb2_items_count = 15;
+
+static const struct pd_gb_item_code gen1_box_calls_red[] = {
+    { 0x3A68, "f0b8f53e03e0b8ea0020cd" },
+    { 0x391F, "21687b0601c3d635e5" },
+    { 0x35EB, "c9" },
+    { 0x3F0F, "fa6cd3e0ecfa6dd3e0ed7dea" },
+    { 0x738CD, "cd7b785d542180dacd0e79fa26cc" },
+    { 0x73A29, "3e0aea00003e01ea" },
+    { 0, 0 },
+};
+
+static const struct pd_gb_item_code gen1_box_calls_red_de[] = {
+    { 0x3A82, "f0b8f53e03e0b8ea0020cd" },
+    { 0x3939, "21667b0601c3f035e5" },
+    { 0x3605, "c9" },
+    { 0x3F29, "fa71d3e0ecfa72d3e0ed7dea" },
+    { 0x738A6, "cd54785d542185dacde778fa26cc" },
+    { 0x73A02, "3e0aea00003e01ea" },
+    { 0, 0 },
+};
+
+static const struct pd_gb_item_code gen1_box_calls_red_blue_fr[] = {
+    { 0x3A85, "f0b8f53e03e0b8ea0020cd" },
+    { 0x393C, "21d97b0601c3f335e5" },
+    { 0x3608, "c9" },
+    { 0x3F2C, "fa71d3e0ecfa72d3e0ed7dea" },
+    { 0x7389E, "cd4c785d542185dacddf78fa26cc" },
+    { 0x73A10, "3e0aea00003e01ea" },
+    { 0, 0 },
+};
+
+static const struct pd_gb_item_code gen1_box_calls_red_it[] = {
+    { 0x3A80, "f0b8f53e03e0b8ea0020cd" },
+    { 0x3937, "217e7b0601c3ee35e5" },
+    { 0x3603, "c9" },
+    { 0x3F27, "fa71d3e0ecfa72d3e0ed7dea" },
+    { 0x7390E, "cdbc785d542185dacd4f79fa26cc" },
+    { 0x73A69, "3e0aea00003e01ea" },
+    { 0, 0 },
+};
+
+static const struct pd_gb_item_code gen1_box_calls_blue_it[] = {
+    { 0x3A80, "f0b8f53e03e0b8ea0020cd" },
+    { 0x3937, "217d7b0601c3ee35e5" },
+    { 0x3603, "c9" },
+    { 0x3F27, "fa71d3e0ecfa72d3e0ed7dea" },
+    { 0x7390E, "cdbc785d542185dacd4f79fa26cc" },
+    { 0x73A69, "3e0aea00003e01ea" },
+    { 0, 0 },
+};
+
+static const struct pd_gb_item_code gen1_box_calls_red_blue_es[] = {
+    { 0x3A87, "f0b8f53e03e0b8ea0020cd" },
+    { 0x393E, "21bb7b0601c3f535e5" },
+    { 0x360A, "c9" },
+    { 0x3F2E, "fa71d3e0ecfa72d3e0ed7dea" },
+    { 0x738BB, "cd69785d542185dacdfc78fa26cc" },
+    { 0x73A17, "3e0aea00003e01ea" },
+    { 0, 0 },
+};
+
+static const struct pd_gb_item_code gen1_box_calls_yellow[] = {
+    { 0x3A59, "f0b8f53e03cd7e3ecda473" },
+    { 0x3914, "210f7a0601c3843ee5" },
+    { 0x3E97, "c9" },
+    { 0x3F54, "fa6bd3e0ecfa6cd3e0ed7dea" },
+    { 0x73C16, "3eb6cd3637cd3e37cdc47b5d5421" },
+    { 0x73D65, "cd9f7e3e02ea0040" },
+    { 0, 0 },
+};
+
+static const struct pd_gb_item_code gen1_box_calls_yellow_de[] = {
+    { 0x3A5E, "f0b8f53e03cd833ecd9973" },
+    { 0x3919, "21f2790601c3893ee5" },
+    { 0x3E9C, "c9" },
+    { 0x3F59, "fa70d3e0ecfa71d3e0ed7dea" },
+    { 0x73BF5, "3eb6cd3b37cd4337cda37b5d5421" },
+    { 0x73D44, "cd7e7e3e02ea0040" },
+    { 0, 0 },
+};
+
+const struct pd_gb1_boxes pd_gb1_boxes[] = {
+    { .code = gen1_box_calls_red,
+      .moveMon = 0x3A68, .removePokemon = 0x391F, .bankswitch = 0x35D6, .setMapTextPointer = 0x3F0F,
+      .changeBoxEntry = 0x78CD, .emptyAllBoxes = 0x7A29, .curPartySpecies = 0xCF91, .whichPokemon = 0xCF92,
+      .moveMonType = 0xCF95, .curMapTextPtr = 0xD36C, .partyCount = 0xD163, .curBox = 0xD5A0,
+      .activeBox = 0xDA80,
+    },
+    { .code = gen1_box_calls_red_de,
+      .moveMon = 0x3A82, .removePokemon = 0x3939, .bankswitch = 0x35F0, .setMapTextPointer = 0x3F29,
+      .changeBoxEntry = 0x78A6, .emptyAllBoxes = 0x7A02, .curPartySpecies = 0xCF96, .whichPokemon = 0xCF97,
+      .moveMonType = 0xCF9A, .curMapTextPtr = 0xD371, .partyCount = 0xD168, .curBox = 0xD5A5,
+      .activeBox = 0xDA85,
+    },
+    { .code = gen1_box_calls_red_blue_fr,
+      .moveMon = 0x3A85, .removePokemon = 0x393C, .bankswitch = 0x35F3, .setMapTextPointer = 0x3F2C,
+      .changeBoxEntry = 0x789E, .emptyAllBoxes = 0x7A10, .curPartySpecies = 0xCF96, .whichPokemon = 0xCF97,
+      .moveMonType = 0xCF9A, .curMapTextPtr = 0xD371, .partyCount = 0xD168, .curBox = 0xD5A5,
+      .activeBox = 0xDA85,
+    },
+    { .code = gen1_box_calls_red_it,
+      .moveMon = 0x3A80, .removePokemon = 0x3937, .bankswitch = 0x35EE, .setMapTextPointer = 0x3F27,
+      .changeBoxEntry = 0x790E, .emptyAllBoxes = 0x7A69, .curPartySpecies = 0xCF96, .whichPokemon = 0xCF97,
+      .moveMonType = 0xCF9A, .curMapTextPtr = 0xD371, .partyCount = 0xD168, .curBox = 0xD5A5,
+      .activeBox = 0xDA85,
+    },
+    { .code = gen1_box_calls_blue_it,
+      .moveMon = 0x3A80, .removePokemon = 0x3937, .bankswitch = 0x35EE, .setMapTextPointer = 0x3F27,
+      .changeBoxEntry = 0x790E, .emptyAllBoxes = 0x7A69, .curPartySpecies = 0xCF96, .whichPokemon = 0xCF97,
+      .moveMonType = 0xCF9A, .curMapTextPtr = 0xD371, .partyCount = 0xD168, .curBox = 0xD5A5,
+      .activeBox = 0xDA85,
+    },
+    { .code = gen1_box_calls_red_blue_es,
+      .moveMon = 0x3A87, .removePokemon = 0x393E, .bankswitch = 0x35F5, .setMapTextPointer = 0x3F2E,
+      .changeBoxEntry = 0x78BB, .emptyAllBoxes = 0x7A17, .curPartySpecies = 0xCF96, .whichPokemon = 0xCF97,
+      .moveMonType = 0xCF9A, .curMapTextPtr = 0xD371, .partyCount = 0xD168, .curBox = 0xD5A5,
+      .activeBox = 0xDA85,
+    },
+    { .code = gen1_box_calls_yellow,
+      .moveMon = 0x3A59, .removePokemon = 0x3914, .bankswitch = 0x3E84, .setMapTextPointer = 0x3F54,
+      .changeBoxEntry = 0x7C16, .emptyAllBoxes = 0x7D65, .curPartySpecies = 0xCF90, .whichPokemon = 0xCF91,
+      .moveMonType = 0xCF94, .curMapTextPtr = 0xD36B, .partyCount = 0xD162, .curBox = 0xD59F,
+      .activeBox = 0xDA7F,
+    },
+    { .code = gen1_box_calls_yellow_de,
+      .moveMon = 0x3A5E, .removePokemon = 0x3919, .bankswitch = 0x3E89, .setMapTextPointer = 0x3F59,
+      .changeBoxEntry = 0x7BF5, .emptyAllBoxes = 0x7D44, .curPartySpecies = 0xCF95, .whichPokemon = 0xCF96,
+      .moveMonType = 0xCF99, .curMapTextPtr = 0xD370, .partyCount = 0xD167, .curBox = 0xD5A4,
+      .activeBox = 0xDA84,
+    },
+};
+const int pd_gb1_boxes_count = 8;
+
+static const struct pd_gb_item_code gen2_box_calls_crystal[] = {
+    { 0xDB3F, "3e01cdcb2ffa0bd1a7" },
+    { 0xE039, "21d7dcfa0bd1a72808" },
+    { 0x96773, "cdb067cdc1673e2521087e" },
+    { 0x14E0C, "cdd850cdf950c9" },
+    { 0x15021, "cdd850cd7d51c9" },
+    { 0x14B85, "cd104cc9" },
+    { 0, 0 },
+};
+
+static const struct pd_gb_item_code gen2_box_calls_crystal_de[] = {
+    { 0xDB3F, "3e01cdb52ffa0bd1a7" },
+    { 0xE038, "21d7dcfa0bd1a72808" },
+    { 0x96773, "cdb067cdc1673e2521097e" },
+    { 0x14E0C, "cdd850cdf950c9" },
+    { 0x15021, "cdd850cd7d51c9" },
+    { 0x14B85, "cd104cc9" },
+    { 0, 0 },
+};
+
+static const struct pd_gb_item_code gen2_box_calls_gold[] = {
+    { 0xDB45, "3e01cde130fa08d0a7" },
+    { 0xE03F, "2122dafa08d0a72808" },
+    { 0x966B8, "cdf566cd06673e2521397c" },
+    { 0x14DF6, "cd4651cd6751c9" },
+    { 0x15065, "cd4651cdeb51c9" },
+    { 0x14C23, "cdcc4cc9" },
+    { 0, 0 },
+};
+
+static const struct pd_gb_item_code gen2_box_calls_silver[] = {
+    { 0xDB43, "3e01cde130fa08d0a7" },
+    { 0xE03D, "2122dafa08d0a72808" },
+    { 0x966B8, "cdf566cd06673e2521397c" },
+    { 0x14DF6, "cd4651cd6751c9" },
+    { 0x15065, "cd4651cdeb51c9" },
+    { 0x14C23, "cdcc4cc9" },
+    { 0, 0 },
+};
+
+static const struct pd_gb_item_code gen2_box_calls_gold_de[] = {
+    { 0xDB45, "3e01cd0e31fa08d0a7" },
+    { 0xE03E, "2122dafa08d0a72808" },
+    { 0x966B8, "cdf566cd06673e2521587c" },
+    { 0x14E05, "cd5b51cd7c51c9" },
+    { 0x1507A, "cd5b51cd0052c9" },
+    { 0x14C20, "cdc94cc9" },
+    { 0, 0 },
+};
+
+static const struct pd_gb_item_code gen2_box_calls_silver_de[] = {
+    { 0xDB43, "3e01cd0e31fa08d0a7" },
+    { 0xE03C, "2122dafa08d0a72808" },
+    { 0x966B8, "cdf566cd06673e2521587c" },
+    { 0x14E05, "cd5b51cd7c51c9" },
+    { 0x1507A, "cd5b51cd0052c9" },
+    { 0x14C20, "cdc94cc9" },
+    { 0, 0 },
+};
+
+static const struct pd_gb_item_code gen2_box_calls_crystal_fr[] = {
+    { 0xDB0E, "3e01cdb82ffa0bd1a7" },
+    { 0xE009, "21d7dcfa0bd1a72808" },
+    { 0x96773, "cdb067cdc1673e2521097e" },
+    { 0x14E0C, "cdd850cdf950c9" },
+    { 0x15021, "cdd850cd7d51c9" },
+    { 0x14B85, "cd104cc9" },
+    { 0, 0 },
+};
+
+static const struct pd_gb_item_code gen2_box_calls_crystal_it[] = {
+    { 0xDB40, "3e01cdb92ffa0bd1a7" },
+    { 0xE03B, "21d7dcfa0bd1a72808" },
+    { 0x96773, "cdb067cdc1673e2521077e" },
+    { 0x14E0C, "cdd850cdf950c9" },
+    { 0x15021, "cdd850cd7d51c9" },
+    { 0x14B85, "cd104cc9" },
+    { 0, 0 },
+};
+
+static const struct pd_gb_item_code gen2_box_calls_crystal_es[] = {
+    { 0xDB0D, "3e01cdb52ffa0bd1a7" },
+    { 0xE009, "21d7dcfa0bd1a72808" },
+    { 0x96773, "cdb067cdc1673e2521017e" },
+    { 0x14E0C, "cdd850cdf950c9" },
+    { 0x15021, "cdd850cd7d51c9" },
+    { 0x14B85, "cd104cc9" },
+    { 0, 0 },
+};
+
+static const struct pd_gb_item_code gen2_box_calls_gold_fr[] = {
+    { 0xDB45, "3e01cdf330fa08d0a7" },
+    { 0xE040, "2122dafa08d0a72808" },
+    { 0x966B8, "cdf566cd06673e2521587c" },
+    { 0x14E05, "cd5b51cd7c51c9" },
+    { 0x1507A, "cd5b51cd0052c9" },
+    { 0x14C20, "cdc94cc9" },
+    { 0, 0 },
+};
+
+static const struct pd_gb_item_code gen2_box_calls_silver_fr[] = {
+    { 0xDB43, "3e01cdf330fa08d0a7" },
+    { 0xE03E, "2122dafa08d0a72808" },
+    { 0x966B8, "cdf566cd06673e2521587c" },
+    { 0x14E05, "cd5b51cd7c51c9" },
+    { 0x1507A, "cd5b51cd0052c9" },
+    { 0x14C20, "cdc94cc9" },
+    { 0, 0 },
+};
+
+static const struct pd_gb_item_code gen2_box_calls_gold_it[] = {
+    { 0xDB46, "3e01cd0631fa08d0a7" },
+    { 0xE041, "2122dafa08d0a72808" },
+    { 0x966B8, "cdf566cd06673e2521567c" },
+    { 0x14E05, "cd5b51cd7c51c9" },
+    { 0x1507A, "cd5b51cd0052c9" },
+    { 0x14C20, "cdc94cc9" },
+    { 0, 0 },
+};
+
+static const struct pd_gb_item_code gen2_box_calls_silver_it[] = {
+    { 0xDB42, "3e01cd0631fa08d0a7" },
+    { 0xE03D, "2122dafa08d0a72808" },
+    { 0x966B8, "cdf566cd06673e2521567c" },
+    { 0x14E05, "cd5b51cd7c51c9" },
+    { 0x1507A, "cd5b51cd0052c9" },
+    { 0x14C20, "cdc94cc9" },
+    { 0, 0 },
+};
+
+static const struct pd_gb_item_code gen2_box_calls_gold_es[] = {
+    { 0xDB44, "3e01cd0531fa08d0a7" },
+    { 0xE040, "2122dafa08d0a72808" },
+    { 0x966B8, "cdf566cd06673e2521507c" },
+    { 0x14E05, "cd5b51cd7c51c9" },
+    { 0x1507A, "cd5b51cd0052c9" },
+    { 0x14C20, "cdc94cc9" },
+    { 0, 0 },
+};
+
+static const struct pd_gb_item_code gen2_box_calls_silver_es[] = {
+    { 0xDB42, "3e01cd0531fa08d0a7" },
+    { 0xE03E, "2122dafa08d0a72808" },
+    { 0x966B8, "cdf566cd06673e2521507c" },
+    { 0x14E05, "cd5b51cd7c51c9" },
+    { 0x1507A, "cd5b51cd0052c9" },
+    { 0x14C20, "cdc94cc9" },
+    { 0, 0 },
+};
+
+const struct pd_gb2_boxes pd_gb2_boxes[] = {
+    { .code = gen2_box_calls_crystal,
+      .send = 0x5B3F, .remove = 0x6039, .saveBox = 0x4E0C, .saveGame = 0x4B85,
+      .loadBox = 0x5021, .curPartySpecies = 0x1D108, .curPartyMon = 0x1D109, .withdrawDeposit = 0x1D10B,
+      .playerId = 0x1D47B, .savedPlayerId = 0x11A009, .saveCheck = 0x11A008, .curBox = 0x1DB72,
+      .activeBox = 0x11AD10, .boxNames = 0x1DB75,
+    },
+    { .code = gen2_box_calls_crystal_de,
+      .send = 0x5B3F, .remove = 0x6038, .saveBox = 0x4E0C, .saveGame = 0x4B85,
+      .loadBox = 0x5021, .curPartySpecies = 0x1D108, .curPartyMon = 0x1D109, .withdrawDeposit = 0x1D10B,
+      .playerId = 0x1D47B, .savedPlayerId = 0x11A009, .saveCheck = 0x11A008, .curBox = 0x1DB72,
+      .activeBox = 0x11AD10, .boxNames = 0x1DB75,
+    },
+    { .code = gen2_box_calls_gold,
+      .send = 0x5B45, .remove = 0x603F, .saveBox = 0x4DF6, .saveGame = 0x4C23,
+      .loadBox = 0x5065, .curPartySpecies = 0x1D004, .curPartyMon = 0x1D005, .withdrawDeposit = 0x1D008,
+      .playerId = 0x1D1A1, .savedPlayerId = 0x11A009, .saveCheck = 0x11A008, .curBox = 0x1D8BC,
+      .activeBox = 0x11AD6C, .boxNames = 0x1D8BF,
+    },
+    { .code = gen2_box_calls_silver,
+      .send = 0x5B43, .remove = 0x603D, .saveBox = 0x4DF6, .saveGame = 0x4C23,
+      .loadBox = 0x5065, .curPartySpecies = 0x1D004, .curPartyMon = 0x1D005, .withdrawDeposit = 0x1D008,
+      .playerId = 0x1D1A1, .savedPlayerId = 0x11A009, .saveCheck = 0x11A008, .curBox = 0x1D8BC,
+      .activeBox = 0x11AD6C, .boxNames = 0x1D8BF,
+    },
+    { .code = gen2_box_calls_gold_de,
+      .send = 0x5B45, .remove = 0x603E, .saveBox = 0x4E05, .saveGame = 0x4C20,
+      .loadBox = 0x507A, .curPartySpecies = 0x1D004, .curPartyMon = 0x1D005, .withdrawDeposit = 0x1D008,
+      .playerId = 0x1D1A1, .savedPlayerId = 0x11A009, .saveCheck = 0x11A008, .curBox = 0x1D8BC,
+      .activeBox = 0x11AD6C, .boxNames = 0x1D8BF,
+    },
+    { .code = gen2_box_calls_silver_de,
+      .send = 0x5B43, .remove = 0x603C, .saveBox = 0x4E05, .saveGame = 0x4C20,
+      .loadBox = 0x507A, .curPartySpecies = 0x1D004, .curPartyMon = 0x1D005, .withdrawDeposit = 0x1D008,
+      .playerId = 0x1D1A1, .savedPlayerId = 0x11A009, .saveCheck = 0x11A008, .curBox = 0x1D8BC,
+      .activeBox = 0x11AD6C, .boxNames = 0x1D8BF,
+    },
+    { .code = gen2_box_calls_crystal_fr,
+      .send = 0x5B0E, .remove = 0x6009, .saveBox = 0x4E0C, .saveGame = 0x4B85,
+      .loadBox = 0x5021, .curPartySpecies = 0x1D108, .curPartyMon = 0x1D109, .withdrawDeposit = 0x1D10B,
+      .playerId = 0x1D47B, .savedPlayerId = 0x11A009, .saveCheck = 0x11A008, .curBox = 0x1DB72,
+      .activeBox = 0x11AD10, .boxNames = 0x1DB75,
+    },
+    { .code = gen2_box_calls_crystal_it,
+      .send = 0x5B40, .remove = 0x603B, .saveBox = 0x4E0C, .saveGame = 0x4B85,
+      .loadBox = 0x5021, .curPartySpecies = 0x1D108, .curPartyMon = 0x1D109, .withdrawDeposit = 0x1D10B,
+      .playerId = 0x1D47B, .savedPlayerId = 0x11A009, .saveCheck = 0x11A008, .curBox = 0x1DB72,
+      .activeBox = 0x11AD10, .boxNames = 0x1DB75,
+    },
+    { .code = gen2_box_calls_crystal_es,
+      .send = 0x5B0D, .remove = 0x6009, .saveBox = 0x4E0C, .saveGame = 0x4B85,
+      .loadBox = 0x5021, .curPartySpecies = 0x1D108, .curPartyMon = 0x1D109, .withdrawDeposit = 0x1D10B,
+      .playerId = 0x1D47B, .savedPlayerId = 0x11A009, .saveCheck = 0x11A008, .curBox = 0x1DB72,
+      .activeBox = 0x11AD10, .boxNames = 0x1DB75,
+    },
+    { .code = gen2_box_calls_gold_fr,
+      .send = 0x5B45, .remove = 0x6040, .saveBox = 0x4E05, .saveGame = 0x4C20,
+      .loadBox = 0x507A, .curPartySpecies = 0x1D004, .curPartyMon = 0x1D005, .withdrawDeposit = 0x1D008,
+      .playerId = 0x1D1A1, .savedPlayerId = 0x11A009, .saveCheck = 0x11A008, .curBox = 0x1D8BC,
+      .activeBox = 0x11AD6C, .boxNames = 0x1D8BF,
+    },
+    { .code = gen2_box_calls_silver_fr,
+      .send = 0x5B43, .remove = 0x603E, .saveBox = 0x4E05, .saveGame = 0x4C20,
+      .loadBox = 0x507A, .curPartySpecies = 0x1D004, .curPartyMon = 0x1D005, .withdrawDeposit = 0x1D008,
+      .playerId = 0x1D1A1, .savedPlayerId = 0x11A009, .saveCheck = 0x11A008, .curBox = 0x1D8BC,
+      .activeBox = 0x11AD6C, .boxNames = 0x1D8BF,
+    },
+    { .code = gen2_box_calls_gold_it,
+      .send = 0x5B46, .remove = 0x6041, .saveBox = 0x4E05, .saveGame = 0x4C20,
+      .loadBox = 0x507A, .curPartySpecies = 0x1D004, .curPartyMon = 0x1D005, .withdrawDeposit = 0x1D008,
+      .playerId = 0x1D1A1, .savedPlayerId = 0x11A009, .saveCheck = 0x11A008, .curBox = 0x1D8BC,
+      .activeBox = 0x11AD6C, .boxNames = 0x1D8BF,
+    },
+    { .code = gen2_box_calls_silver_it,
+      .send = 0x5B42, .remove = 0x603D, .saveBox = 0x4E05, .saveGame = 0x4C20,
+      .loadBox = 0x507A, .curPartySpecies = 0x1D004, .curPartyMon = 0x1D005, .withdrawDeposit = 0x1D008,
+      .playerId = 0x1D1A1, .savedPlayerId = 0x11A009, .saveCheck = 0x11A008, .curBox = 0x1D8BC,
+      .activeBox = 0x11AD6C, .boxNames = 0x1D8BF,
+    },
+    { .code = gen2_box_calls_gold_es,
+      .send = 0x5B44, .remove = 0x6040, .saveBox = 0x4E05, .saveGame = 0x4C20,
+      .loadBox = 0x507A, .curPartySpecies = 0x1D004, .curPartyMon = 0x1D005, .withdrawDeposit = 0x1D008,
+      .playerId = 0x1D1A1, .savedPlayerId = 0x11A009, .saveCheck = 0x11A008, .curBox = 0x1D8BC,
+      .activeBox = 0x11AD6C, .boxNames = 0x1D8BF,
+    },
+    { .code = gen2_box_calls_silver_es,
+      .send = 0x5B42, .remove = 0x603E, .saveBox = 0x4E05, .saveGame = 0x4C20,
+      .loadBox = 0x507A, .curPartySpecies = 0x1D004, .curPartyMon = 0x1D005, .withdrawDeposit = 0x1D008,
+      .playerId = 0x1D1A1, .savedPlayerId = 0x11A009, .saveCheck = 0x11A008, .curBox = 0x1D8BC,
+      .activeBox = 0x11AD6C, .boxNames = 0x1D8BF,
+    },
+};
+const int pd_gb2_boxes_count = 15;

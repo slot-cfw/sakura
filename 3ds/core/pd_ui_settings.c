@@ -1613,6 +1613,9 @@ void ui_overlay(struct pd_ui* ui, struct pd_canvas* c) {
         confirm(ui, c, "LOAD STATE",
                 "Go back to the saved state? Play since then is lost; the save file isn't touched.", "LOAD");
         break;
+    case PD_OVERLAY_CONFIRM_BOX:
+        confirm(ui, c, "SAVE THE GAME", "Changing boxes saves the game, just like at the PC. Save and go on?", "SAVE");
+        break;
     case PD_OVERLAY_CONFIRM_LEAVE:
         confirm(ui, c, "CLOSE GAME",
                 "Back to the game list? What the game saved stays saved; anything since is lost.", "CLOSE");

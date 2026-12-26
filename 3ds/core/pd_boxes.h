@@ -22,6 +22,8 @@ struct pd_boxes {
     uint8_t wallpaper[PD_MAX_BOXES], count[PD_MAX_BOXES];
     struct pd_mon mons[PD_BOX_SLOTS];
     bool has[PD_BOX_SLOTS];
+    int slots, current;
+    bool list, saves;
 };
 
 // The game has a storage the reader knows.

@@ -1531,3 +1531,11 @@ int pd_gb_party(const struct pd_gb_config* cfg, pd_read_fn read, void* ctx, stru
 int pd_gb_out_slot(const struct pd_gb_config* c, pd_read_fn read, void* ctx) {
     return read8(read, ctx, c->outSlot);
 }
+
+bool pd_gb_decode(const struct pd_gb_config* cfg, const uint8_t* raw, bool egg, struct pd_mon* out) {
+    struct pd_gb_config copy = *cfg;
+    fill_counts(&copy);
+    return decode_mon(&copy, raw, egg, out);
+}
+
+void pd_gb_text(const struct pd_gb_config* cfg, const uint8_t* src, char* out, size_t len) { gb_name(src, cfg->gen, cfg->polished, out, len); }

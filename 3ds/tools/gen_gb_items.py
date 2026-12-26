@@ -67,6 +67,8 @@ def function(text, name, scope):
 
 
 def pairs(*flat):
+    if all(isinstance(v, str) for v in flat):
+        return list(flat)
     return list(zip(flat[::2], flat[1::2]))
 
 
@@ -89,6 +91,43 @@ def tables():
         for m in re.finditer(r"\nval (GEN%d_ITEM_CALLS_\w+) = (\w+)\(" % gen, text):
             end = balanced(text, m.end() - 1)
             out.append((gen, m.group(1), eval(m.group(2) + python(text[m.end() - 1:end]), scope)))
+    return out
+
+
+def box_tables():
+    scope = {
+        "listOf": pairs, "wramx": lambda bank, addr: bank << 16 | addr,
+        "cartRam": lambda bank, addr: (bank + 0x10) << 16 | addr,
+    }
+    layout1, calls1, layout2, calls2 = (read(n) for n in ("Gen1Boxes.kt", "Gen1BoxSwap.kt", "Gen2Boxes.kt", "Gen2BoxSwap.kt"))
+    for m in re.finditer(r"const val (GEN1_\w+) = (\w+)", layout1):
+        scope[m.group(1)] = int(m.group(2), 0)
+    calls2 = re.sub(r"\n\s*(switchSignature|moveSignature) = [^\n]*(?=\n)", "", calls2)
+    record(layout1, "Gen1BoxLayout", scope)
+    record(layout2, "Gen2BoxLayout", scope)
+    out = []
+    for text, gen in ((layout1, 1), (layout2, 2)):
+        for m in re.finditer(r"\nval (GEN%d_\w+_BOXES) = (\w+)\(" % gen, text):
+            end = balanced(text, m.end() - 1)
+            scope[m.group(1)] = eval(m.group(2) + python(text[m.end() - 1:end]), scope)
+    record(calls1, "Gen1BoxCalls", scope)
+    record(calls2, "Gen2BoxCalls", scope)
+    for m in re.finditer(r"\nprivate val (\w+) = listOf\(", calls2):
+        scope[m.group(1)] = eval("listOf" + python(calls2[m.end() - 1:balanced(calls2, m.end() - 1)]), scope)
+    function(calls2, "goldSilverBoxCalls", scope)
+    for text, gen in ((calls1, 1), (calls2, 2)):
+        for m in re.finditer(r"\nval (GEN%d_BOX_CALLS_\w+) = (\w+)\(" % gen, text):
+            t = eval(m.group(2) + python(text[m.end() - 1:balanced(text, m.end() - 1)]), scope)
+            layout = t.pop("layout" if gen == 1 else "boxes")
+            if gen == 1 and layout.slots != 20:
+                continue
+            signs = t.pop("signatures")
+            keep = ("moveMon", "removePokemon", "bankswitch", "setMapTextPointer", "changeBoxEntry", "emptyAllBoxes",
+                    "curPartySpecies", "whichPokemon", "moveMonType", "curMapTextPtr", "partyCount") if gen == 1 else (
+                    "send", "remove", "saveBox", "saveGame", "loadBox", "curPartySpecies", "curPartyMon", "withdrawDeposit", "playerId",
+                    "savedPlayerId", "saveCheck")
+            values = [(k, t[k]) for k in keep] + [(k, layout[k]) for k in ("curBox", "activeBox", "boxNames") if k in layout]
+            out.append((gen, m.group(1), values, signs))
     return out
 
 
@@ -149,6 +188,24 @@ def render():
                 line += word
             c += [line, "    },"]
         c += ["};", "const int pd_gb%d_items_count = %d;" % (gen, len(rows[gen])), ""]
+    boxes = box_tables()
+    for gen in (1, 2):
+        rows = [r for r in boxes if r[0] == gen]
+        h += ["struct pd_gb%d_boxes {" % gen, "    const struct pd_gb_item_code* code;"]
+        h += ["    uint32_t %s;" % key for key, _ in rows[0][2]] + ["};", ""]
+        h += ["extern const struct pd_gb%d_boxes pd_gb%d_boxes[];" % (gen, gen), "extern const int pd_gb%d_boxes_count;" % gen, ""]
+        for _, name, _, signs in rows:
+            for off, code in signs:
+                if not isinstance(off, int) or not re.fullmatch(r"([0-9a-f]{2})+", code):
+                    raise SystemExit("%s: bad signature %r" % (name, (off, code)))
+            c.append("static const struct pd_gb_item_code %s[] = {" % name.lower())
+            c += ["    { 0x%X, \"%s\" }," % sign for sign in signs] + ["    { 0, 0 },", "};", ""]
+        c.append("const struct pd_gb%d_boxes pd_gb%d_boxes[] = {" % (gen, gen))
+        for _, name, values, _ in rows:
+            words = [".%s = 0x%X," % v for v in values]
+            c.append("    { .code = %s," % name.lower())
+            c += ["      " + " ".join(words[i:i + 4]) for i in range(0, len(words), 4)] + ["    },"]
+        c += ["};", "const int pd_gb%d_boxes_count = %d;" % (gen, len(rows)), ""]
     h += ["#endif"]
     return "\n".join(c).rstrip() + "\n", "\n".join(h) + "\n"
 

@@ -205,10 +205,24 @@ static bool gb_battle_busy(void) { return false; }
 static bool gb_bag_can_use(int item) { return !item; }
 static bool gb_bag_can_give(int item) { return !item; }
 static void gb_bag_tick(void) {}
+static void gp_setup(const uint8_t *rom, size_t len) { (void)rom; (void)len; }
+static bool gp_on(void) { return false; }
+static int gp_current(void) { return 0; }
+static void gp_boxes_read(struct pd_boxes *b, int box) { (void)box; b->ok = false; }
+static const char *gp_order(int ask, int box, int slot, uint32_t key, int partySlot, uint32_t partyKey) {
+  (void)ask; (void)box; (void)slot; (void)key; (void)partySlot; (void)partyKey;
+  return NULL;
+}
 #else
 #include "pd_sakura_gb_field.inc"
 #include "pd_sakura_gb_battle.inc"
+#include "pd_sakura_gb_boxes.inc"
 #endif
+
+static void boxes_read(struct pd_boxes *b, int box) {
+  if (gp_on()) gp_boxes_read(b, box);
+  else pd_boxes_read(b, &game, pd_lr_read_memory, core, box);
+}
 
 static bool bag_can_use(int item) {
   if (item <= 0 || item >= BAG_ITEMS) return false;
