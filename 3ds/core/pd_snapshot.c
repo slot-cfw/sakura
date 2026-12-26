@@ -385,6 +385,7 @@ static void decode_battle_mon(const uint8_t* raw, const struct pd_battle_layout*
     b->level = raw[l->level];
     b->maxHp = u16(raw + l->maxHp);
     b->status = u32(raw + l->status);
+    if (l->personality) b->personality = u32(raw + l->personality);
     if (l->facts) {
         b->ability = l->abilityU16 ? u16(raw + l->ability) : raw[l->ability];
         b->heldItem = u16(raw + l->item);
@@ -495,6 +496,26 @@ enum pd_battle_state pd_battle_state_read(const struct pd_config* cfg, pd_read_f
         }
     }
     return PD_BATTLE_BUSY;
+}
+
+bool pd_battle_loaded(const struct pd_snapshot* s, const struct pd_config* cfg, pd_read_fn read, void* ctx) {
+    if (!cfg || cfg->gb || s->battleState >= PD_BATTLE_ACTION) return true;
+    const struct pd_battle_layout* bl = cfg->battleLayout ? cfg->battleLayout : &pd_battle_layout_vanilla;
+    const struct pd_party_layout* lay = cfg->partyLayout ? cfg->partyLayout : &pd_party_layout_vanilla;
+    if (!bl->personality || !cfg->enemyParty || !cfg->battlerPartyIndexes) return true;
+    uint8_t n = 0, pos[4], index[8], raw[MON_SIZE_MAX];
+    if (!read(ctx, cfg->battlersCount, &n, 1) || !read(ctx, cfg->battlerPositions, pos, 4) || !read(ctx, cfg->battlerPartyIndexes, index, 8)) return true;
+    if (n < 2 || n > 4) return false;
+    for (int b = 0; b < n; b++) {
+        const int slot = index[b * 2] | index[b * 2 + 1] << 8;
+        struct pd_mon m;
+        if (pos[b] > 3 || slot >= PD_PARTY_SIZE) return false;
+        const struct pd_battle_mon* out = &s->battlers[pos[b]];
+        const uint32_t party = pos[b] & 1 ? cfg->enemyParty : cfg->playerParty;
+        if (!read(ctx, party + (uint32_t) (slot * lay->size), raw, lay->size) || !pd_decode_party_mon_c(raw, lay, cfg, &m)) continue;
+        if (m.personality != out->personality || m.hp != out->hp) return false;
+    }
+    return true;
 }
 
 bool pd_party_fits(const struct pd_config* cfg, pd_read_fn read, void* ctx) {

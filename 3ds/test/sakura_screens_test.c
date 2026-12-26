@@ -1280,6 +1280,71 @@ static void test_words(void) {
     pd_tr_apply(PD_LANG_EN, 0);
 }
 
+static uint8_t ewram[0x40000], iwram[0x8000];
+
+static uint8_t* ram(uint32_t at) { return at >> 24 == 2 ? ewram + (at & 0x3FFFF) : iwram + (at & 0x7FFF); }
+
+static bool read_ram(void* ctx, uint32_t at, void* out, size_t len) {
+    (void) ctx;
+    if (at >> 24 != 2 && at >> 24 != 3) return false;
+    memcpy(out, ram(at), len);
+    return true;
+}
+
+static void put16(uint32_t at, int v) { ram(at)[0] = v & 255, ram(at)[1] = v >> 8 & 255; }
+
+static void put_party(uint32_t at, int id, int species, int hp) {
+    memset(ram(at), 0, 100);
+    put16(at, id * 24);
+    put16(at + 4, id * 24);
+    put16(at + 28, species);
+    put16(at + 32, species);
+    ram(at)[19] = 2;
+    ram(at)[84] = 10;
+    put16(at + 86, hp);
+    put16(at + 88, 40);
+}
+
+static void put_fighter(int b, int id, int species, int hp) {
+    const uint32_t at = game.cfg->battleMons + (uint32_t) b * 88;
+    put16(at, species);
+    put16(at + 40, hp);
+    ram(at)[42] = 10;
+    put16(at + 44, 40);
+    put16(at + 0x48, id * 24);
+}
+
+static bool loaded(void) {
+    static struct pd_snapshot s;
+    pd_snapshot_read(&s, &game, read_ram, NULL);
+    assert(s.inBattle);
+    return pd_battle_loaded(&s, game.cfg, read_ram, NULL);
+}
+
+static void test_battle_loaded(void) {
+    const struct pd_config* cfg = game.cfg;
+    memset(ewram, 0, sizeof ewram);
+    memset(iwram, 0, sizeof iwram);
+    *ram(cfg->gMain + 0x439) = 2;
+    *ram(cfg->playerPartyCount) = 1;
+    *ram(cfg->battlersCount) = 2;
+    *ram(cfg->battlerPositions + 1) = 1;
+    put_party(cfg->playerParty, 5, 278, 30);
+    put_party(cfg->enemyParty, 9, 41, 20);
+    put_fighter(0, 5, 278, 30);
+    put_fighter(1, 7, 74, 12);
+    assert(!loaded());
+    put_fighter(1, 9, 41, 0);
+    assert(!loaded());
+    put_fighter(1, 9, 41, 20);
+    assert(loaded());
+    put_fighter(0, 5, 278, 11);
+    assert(!loaded());
+    const uint32_t ask = cfg->handleInputChooseAction | 1;
+    for (int i = 0; i < 4; i++) ram(cfg->battlerControllerFuncs)[i] = ask >> (8 * i) & 255;
+    assert(loaded());
+}
+
 static void test_empty(int w, int h) {
     start(w, h, PD_TAB_BOXES, true);
     const struct pd_boxes* const had = ui.boxes;
@@ -1573,6 +1638,7 @@ int main(int argc, char** argv) {
         test_languages(w, h);
     }
     test_gb_damage();
+    test_battle_loaded();
     test_words();
     test_empty(480, 320);
     test_empty(341, 256);

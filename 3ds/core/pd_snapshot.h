@@ -49,6 +49,7 @@ struct pd_mon {
 };
 
 struct pd_battle_mon {
+    uint32_t personality;
     int species;
     int level, hp, maxHp;
     int type1, type2;
@@ -188,6 +189,7 @@ bool pd_bag_has(const struct pd_snapshot* s, int item);
 void pd_snapshot_read(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn read, void* ctx);
 // readNativeBattleInputFast: what the battle waits for, and from which battler. PD_BATTLE_NONE outside a battle or
 // where the handlers aren't known.
+bool pd_battle_loaded(const struct pd_snapshot* s, const struct pd_config* cfg, pd_read_fn read, void* ctx);
 enum pd_battle_state pd_battle_state_read(const struct pd_config* cfg, pd_read_fn read, void* ctx, int* battler);
 
 // The English games' text (up to 0xFF or maxLen bytes) as UTF-8; line breaks

@@ -2137,6 +2137,12 @@ static void snapshot(void) {
   snapSerial++;
   if (pickGuess && !snap.partyCount) // a guess no party confirms reads the battle byte at another game's address
     snap.inBattle = false;
+  static bool battleIn;
+  battleIn = snap.inBattle && (battleIn || pd_battle_loaded(&snap, game.cfg, pd_lr_read_memory, core));
+  if (snap.inBattle && !battleIn) {
+    memset(snap.battlers, 0, sizeof snap.battlers);
+    snap.foeActive = snap.foeNext = -1;
+  }
   wingsDirty = true; // WINGS shows what was just read
 }
 
