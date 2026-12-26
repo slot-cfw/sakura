@@ -3383,6 +3383,11 @@ static bool battle_orders(void) {
   return ui.battleStay;
 }
 
+static bool battle_waits(void) {
+  return companion && !dualOn && battleInputOn && ui_sakura(&host) && snap.valid && snap.inBattle &&
+         pd_binput_state(&gameInput) >= PD_BATTLE_ACTION;
+}
+
 static int want_canvas(void) {
   if ((companion && !dualOn && !companion_window()) || (quickOpen && !PD_BE_IS_GBA()))
     return CANVAS_MENU;
@@ -7361,7 +7366,7 @@ RETRO_API void retro_run(void) {
   if (battleInputOn && companion && !ordering && pd_binput_busy(&gameInput))
     companion = false; // The native battle / Bag / party resumes with the selected action.
   // The companion as a window or on a second screen keeps the game running (its keys stay the companion's while focused).
-  const bool companionRuns = companion && (dualOn || ordering || companion_window());
+  const bool companionRuns = companion && (dualOn || ordering || battle_waits() || companion_window());
   // A closed companion's button still held: no game frame runs until it's let go.
   if (companionClosing && (companionBtn < 0 || !(held & 1u << companionBtn)))
     companionClosing = false;
